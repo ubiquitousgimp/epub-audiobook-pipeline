@@ -52,7 +52,7 @@ def page_paras(zf, href, cfg, all_text=False):
         for t in soup.select(sel): t.decompose()
     for sel in cfg.get("lowercase_selectors", []):      # small-caps lead-ins ("N THE VERY EARLY HOURS") -> normal case for TTS
         for t in soup.select(sel): t.string = t.get_text().lower()
-    for sel in cfg.get("dropcap_selectors", []):        # calibre drop caps: <p>B</p> followed by LOOSE text "enji Nakamook thought..." outside any <p>
+    for sel in cfg.get("dropcap_selectors", []):        # calibre drop caps: <p>B</p> followed by LOOSE text "enjamin thought..." outside any <p>
         for cap in soup.select(sel):
             pieces, sib = [cap.get_text()], cap.next_sibling
             while sib is not None and not (getattr(sib, "name", None) in ("p", "h1", "h2", "h3", "h4", "h5", "h6")):
@@ -63,7 +63,7 @@ def page_paras(zf, href, cfg, all_text=False):
     hclasses = [h[k] for k in ("number_class", "title_class", "subtitle_class") if h.get(k)]
     empties = 0
     PH = ("p", "h1", "h2", "h3", "h4", "h5", "h6")
-    def wanted(t):   # narrate anything inside a chapter (user rule 2026-10-25): text sitting directly in list items and in
+    def wanted(t):   # narrate anything inside a chapter: text sitting directly in list items and in
         if t.name in PH: return True     # single-cell layout boxes (sidebars) used to be invisible; multi-column data tables stay out
         if t.name in ("li", "dd") and not t.find(list(PH) + ["li", "ul", "ol"]): return True
         if t.name in ("td", "th") and not t.find(list(PH)):
@@ -130,7 +130,7 @@ def roman(s):
 
 MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
 def spoken_date(d):
-    """'2014 30 Apr' -> '30 April 2014' (JimSeven style); anything else unchanged."""
+    """'2014 30 Apr' -> '30 April 2014' (blog-archive style); anything else unchanged."""
     m = re.match(r"^(\d{4})\s+(\d{1,2})\s+([A-Za-z]{3})", d)
     if not m: return d
     import calendar

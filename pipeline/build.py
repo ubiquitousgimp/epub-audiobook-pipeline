@@ -20,7 +20,7 @@ sys.path.insert(0, str(PIPE))
 import backends
 
 NARRATOR_KEYS = {"-", "narrator", ""}   # add your first-person narrator's speaker label here if attribution uses their name
-# pauses in seconds (user-tuned 2026-10-05: listens at 2–2.5x, wanted slightly longer gaps)
+# pauses in seconds, tuned by ear for listening at 2-2.5x speed
 P_WITHIN, P_SAME, P_CHANGE, P_PARA, P_BREAK, P_NUM, P_TITLE, P_END = 0.25, 0.30, 0.40, 0.80, 1.4, 0.8, 1.5, 2.0
 MAX_CHUNK, HARD_MAX = 320, 420
 CHUNK_SIZES = {"kokoro": (320, 420), "elevenlabs": (1400, 1800)}   # v4 takes 5k chars; long chunks = fewer seams in long sentences (book.json "chunk": [soft, hard] overrides)
@@ -183,7 +183,7 @@ def plan_unit(book, unit):
     if unit == book.units[0]:
         fm = book.cfg.get("front_matter", [])
         for i, line in enumerate(fm): add(line, nar, P_TITLE if i == len(fm) - 1 else P_NUM)
-    for line in doc.get("spoken_before", []): add(line, nar, P_TITLE)      # e.g. "Part One: On Espresso."
+    for line in doc.get("spoken_before", []): add(line, nar, P_TITLE)      # e.g. "Part One: The Voyage."
     if doc["number"]:
         n = int(re.sub(r"\D", "", doc["number"]))
         add(f"Chapter {numword(n)}.", nar, P_NUM); add(title_case(doc["title"]) + ".", nar, P_TITLE)
@@ -196,7 +196,7 @@ def plan_unit(book, unit):
         if p["kind"] == "break":
             if chunks: chunks[-1]["pause"] = P_BREAK
             continue
-        if p["kind"] == "clip":          # a real recording spliced in (e.g. the Library of Congress ex-slave interviews quoted in books/wassup)
+        if p["kind"] == "clip":          # a real recording spliced in (e.g. an archive interview the book quotes)
             src = book.dir / p["file"]; cid = "clip-" + hashlib.sha1(src.read_bytes()).hexdigest()[:12]
             if chunks: chunks[-1]["pause"] = max(chunks[-1]["pause"], P_CHANGE)
             chunks.append({"text": f"[recording: {p.get('label', src.name)}]", "voice": "clip", "speed": 1.0, "pause": P_PARA, "speaker": "clip",
@@ -431,7 +431,7 @@ def build_cast(book):
         free = [v for v in cast["pools"][g] if v not in used] or cast["pools"][g]
         v = free[idx[g] % len(free)]; idx[g] += 1; used.add(v)
         cast["voices"][s] = {"voice": v, "speed": 1.0, "auto": True}
-    cast["voices"].setdefault("unknown", {"voice": cast["narrator"]["voice"], "speed": 1.0})   # never am_adam (user rule)
+    cast["voices"].setdefault("unknown", {"voice": cast["narrator"]["voice"], "speed": 1.0})   # speakers with no voice of their own read in the narrator's
     jsave(book.dir / "cast.json", cast)
     log.info("cast: " + ", ".join(f"{s}={cast['voices'][s]['voice']}({n})" for s, n in list(cast["line_counts"].items())[:14] if s in cast["voices"]))
 
@@ -459,7 +459,7 @@ def push(msg, title="Audiobook"):
 # ----------------------------------------------------------------- main
 EXEMPT_SPEAKERS = NARRATOR_KEYS | {"Document", "Scripture", "unknown"}
 def preflight(book):
-    """A paid backend gets 'the full treatment' or nothing (user rule, 2026-10-09): quotes split, a speaker+tag script
+    """A paid backend gets 'the full treatment' or nothing: quotes split, a speaker+tag script
     for every unit that has quotes, an explicit per-backend voice for every speaker with 3+ lines (or a reasoned
     narrator_reads entry), and a user-approved narrator audition recorded in cast.json."""
     paid = sorted(b for b in book.backends_used() if b in PAID)
@@ -497,7 +497,7 @@ def preflight(book):
     if probs:
         for pr in probs: log.error("preflight: " + pr)
         if os.environ.get("AUDIOBOOK_SKIP_PREFLIGHT") != "1":
-            raise SystemExit(f"{'/'.join(paid)} preflight failed with {len(probs)} problem(s): paid voices get the full treatment first (README: Full treatment)")
+            raise SystemExit(f"{'/'.join(paid)} preflight failed with {len(probs)} problem(s): paid voices get the full treatment first (README: Paid backends)")
     big = [s for s, n in counts.items() if n >= 3 and s not in EXEMPT_SPEAKERS]
     routed = sorted(s for s, v in book.cast["voices"].items() if v.get("backend"))
     log.info(f"preflight ok: {len(counts)} speakers, {len(big)} with 3+ lines, paid backend(s) {paid}" + (f", routed voices {routed}" if routed else "")

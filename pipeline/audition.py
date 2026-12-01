@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Voice audition packs: for each main speaker, one characteristic line of theirs rendered in every
 candidate voice (filtered by gender), each introduced by a spoken label, joined into
-books/<book>/audition/<speaker>.m4a.  Listen, then reply e.g. "Tamerlán -> onyx".
+books/<book>/audition/<speaker>.m4a.  Listen, then reply e.g. "Marek -> onyx".
 Usage: audition.py <book-dir> [--top 8] [--speakers A,B] [--voices v1,v2]"""
 import argparse, json, subprocess, sys
 import numpy as np, soundfile as sf
