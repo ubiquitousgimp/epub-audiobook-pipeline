@@ -19,6 +19,13 @@ Rules used: every note is read right after the sentence it belongs to. News/web 
    whose text is EXACTLY the spoken text (Storyteller inlines it for alignment; readers show it as a pop-up).
 7. Spot-check random insertions with whisper; publish the m4b and the EPUB side by side.
 
+Steps 2 and 3 and the final mux in step 5 depend on the book and have no script here. The scripts share one work folder:
+`locate.py` reads `notes.json` (a list of notes, each with `chap`, the chapter heading, and `lead`, the lead phrase) and
+writes `locations.json`; `refine.py` adds a `cut` time to each entry. `render.py`, `splice.py` and `notes_epub.py` read
+`plan.json`: the located entries keyed by note number, each with the `spoken` text from step 3 added. `splice.py` writes
+`augmented_audio.m4a` plus `added.json` (each cut time and the seconds inserted there), which is what you need to shift the
+chapter marks.
+
 ## Variant: the EPUB already has same-file footnotes
 When the EPUB already has `<a epub:type="noteref">` + same-file `<div epub:type="footnote">`, skip steps 2 and 4:
 take the read-along span before each noteref as the anchor (SMIL clipEnd = cut time).
