@@ -320,8 +320,11 @@ def render_with_fallback(book, be, c, kw):
 def synth_unit(book, unit, bes, push_every=100):
     """bes: dict of loaded backends by name, filled lazily (a mixed cast loads two; the dict persists across units)."""
     plan = jload(book.out / unit / "plan.json")
-    todo = [c for c in plan["chunks"] if not valid_wav(chunk_wav(book, unit, c))]
-    todo = todo[:int(os.environ.get("AUDIOBOOK_MAX_CHUNKS", 10**9))]
+    todo = {}
+    for c in plan["chunks"]:        # identical lines ("No," twice) share one wav: render it once. Two workers writing the same
+        p = chunk_wav(book, unit, c)    # file used to collide, and a paid backend billed every repeat
+        if p not in todo and not valid_wav(p): todo[p] = c
+    todo = list(todo.values())[:int(os.environ.get("AUDIOBOOK_MAX_CHUNKS", 10**9))]
     log.info(f"{unit}: {len(todo)} of {len(plan['chunks'])} chunks to synthesize")
     by_i = {c["i"]: c for c in plan["chunks"]}
     for bname in sorted({c.get("backend", book.backend_name) for c in todo}):
