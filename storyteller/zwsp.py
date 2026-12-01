@@ -15,7 +15,7 @@ for it in zin.infolist():
         parts = TAG.split(body); out = []
         for p in parts:
             if p.startswith("<"): out.append(p)
-            else: p2 = fix_text(p); n += p2.count("​") - p.count("​"); out.append(p2)
+            else: p2 = fix_text(p); n += p2.count("\u200b") - p.count("\u200b"); out.append(p2)
         data = (head + "<body" + "".join(out)).encode("utf8") if head or h.startswith("<body") else "".join(out).encode("utf8")
     zout.writestr(it, data, compress_type=zipfile.ZIP_DEFLATED)
 zout.close(); print(os.path.basename(dst)[:60], "numbers split:", n, "|", os.path.getsize(dst) // 1024, "KB")
