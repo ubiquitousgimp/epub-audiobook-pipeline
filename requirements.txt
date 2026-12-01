@@ -1,0 +1,12 @@
+# Versions this pipeline was last run with (Python 3.12, macOS on Apple Silicon).
+numpy>=2.0
+soundfile>=0.12
+beautifulsoup4>=4.12
+lxml>=5.0
+num2words>=0.5.13
+certifi
+# Local TTS backends (Apple Silicon):
+mlx>=0.30
+mlx-audio>=0.5.8
+misaki>=0.9.4
+# ffmpeg/ffprobe must be on PATH.

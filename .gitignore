@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.DS_Store
+# Your books, their text and their audio never go in the repo.
+books/
+*.epub
+*.m4b
+*.m4a
+*.mp3
+*.wav
+*.log
+.env

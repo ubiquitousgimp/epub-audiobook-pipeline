@@ -1,0 +1,106 @@
+# epub-audiobook-pipeline
+
+Turn a DRM-free EPUB into a multi-voice audiobook (`.m4b` with chapters) on your own Mac, and make it align cleanly as a
+[Storyteller](https://storyteller-platform.dev/) read-along.
+
+It was built to make audiobooks of small-press books that will never get a commercial recording, and it has been used on
+about twenty of them: novels, translated fiction, history and philosophy. It also contains a toolkit for getting stubborn
+books to align in Storyteller (see [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md)), and a way to add a
+book's endnotes to an audiobook that skipped them (see [docs/ENDNOTES.md](docs/ENDNOTES.md)).
+
+**This repo contains no book text and no audio.** Use it on books you own.
+
+## What it does
+
+- **Reads the EPUB properly.** You give each book a small config file, `book.json`, saying which spine files are chapters, how
+  headings and section breaks are marked, and which quote marks open dialogue. `extract.py` turns that into ordered paragraphs
+  split into narration and dialogue. Everything inside a chapter is read, including sidebars, lists and wordy tables; only
+  whole sections like notes and the index are skipped. `coverage.py` lists anything that would be left unspoken.
+- **Multiple voices (optional).** Every quote is numbered. A language model (any agent, with the prompt in
+  `pipeline/attrib_prompt.md`) only says *who* speaks quote *n*, never repeats the text, so no words can be dropped or
+  invented. `build.py cast` assigns voices by gender, and you hand-pick the main characters. `audition.py` renders one line in
+  every candidate voice so you can choose by ear.
+- **Pronunciation.** Per-book `lexicon.json`: word → IPA, passed inline to Kokoro's phonemizer (misaki) as `[Word](/ipa/)`.
+- **Text cleanup for speech.** Dates, spaced ellipses, `&`, epigraph dashes and Spanish honorifics (misaki reads "Sr" as
+  "ess-ar"); sentence splitting that breaks overlong sentences at `; : ,` or dashes nearest the middle.
+- **Audio that sounds finished.** Silence trimmed at −50 dB with 30 ms kept at each edge, 8 ms fades so joins never click,
+  every chunk levelled to −20 dB RMS. Pause lengths were tuned by ear for listening at 2–2.5×: between pieces of one long line 0.25 s,
+  same speaker 0.30 s, speaker change 0.40 s, paragraph 0.80 s, section break 1.4 s, heading 1.5 s, end of chapter 2.0 s.
+- **Catches bad chunks automatically.** Each chunk's length is checked against its character count (1/40 to 1/5.5 seconds per
+  character), so truncated, runaway and silent chunks get re-rendered. `verify.py` transcribes chunks with whisper and flags
+  ones that skip, repeat or wander, which matters for autoregressive models.
+- **Resumable and re-renderable.** One WAV per chunk, cached by content hash, so a crash or a changed line re-renders only
+  what changed. `export_script.py` writes a model-independent record of the whole reading (text, speakers, pauses, lexicon),
+  so when a better TTS model comes out the book can be re-rendered without redoing any of the reading work.
+
+## Backends
+
+| Backend | Runs on | Notes |
+|---|---|---|
+| `kokoro` | Apple Silicon (mlx-audio) | Default. Kokoro-82M, about 15× realtime on an M-series Mac. Voice blends like `am_onyx:0.7,bm_george:0.3` |
+| `qwen3tts` | Apple Silicon (mlx-audio) | Qwen3-TTS CustomVoice. Slow (0.3–1× realtime) but takes a per-line delivery style |
+| `elevenlabs` | API (paid) | `eleven_v4`. Needs `ELEVENLABS_API_KEY`. Moderation refusals fall back to Kokoro sentence by sentence |
+
+Any speaker can be routed to a different backend (for example, a Kokoro book with one character on ElevenLabs). A new model
+is one file in `pipeline/backends/` exposing `Backend.sr` and `Backend.tts(text, voice, speed)`.
+
+Hard-won notes:
+- mlx-audio leaks memory unless `mx.clear_cache()` runs after every generate (13 GB after 900 chunks). The backend does it,
+  and `build.py` also restarts the synth process if it passes 2.5 GB.
+- Mux with `-f ipod`, not `-f mp4`. macOS treats every `.m4b` as DRM-protected, so rename a copy to `.m4a` to play it in
+  QuickTime.
+- Paid backends are protected by a preflight check: `build.py` refuses to render unless the book has full speaker
+  attribution, delivery tags, a complete cast and a recorded narrator audition.
+
+## Quick start
+
+Requirements: macOS on Apple Silicon for the local backends, Python 3.11+, `ffmpeg` on `PATH`.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+mkdir -p books/my-book && cp ~/Books/my-book.epub books/my-book/
+cp examples/book.json books/my-book/book.json      # then edit it (see below)
+.venv/bin/python pipeline/extract.py books/my-book   # check the per-chapter counts it prints
+.venv/bin/python pipeline/coverage.py books/my-book  # anything left unspoken?
+pipeline/run.sh books/my-book all                     # detached, resumable; log in books/my-book/build.log
+```
+
+The finished book lands in `books/my-book/<Title>.m4b`. `books/` is ignored by git.
+
+**Writing `book.json`:** `unzip -l` the EPUB and look at one chapter's HTML. List the chapter files as `units` (each with an
+`id` and `href`), set `dialogue` to the book's quote marks (or `null` for a single-voice book), and say how headings
+(`heading.tags`, `number_class`) and section breaks (`section.break_classes`) are marked. `examples/book.json` is a filled-in
+example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_regex`, `table_cells` and per-unit `split`,
+`prepend`/`append` and `spoken_before` for unusual books.
+
+Optional settings (environment variables):
+- `AUDIOBOOK_CACHE`: chunk cache folder (default `~/AudiobookCache`)
+- `NTFY_URL`, or `HA_URL` + `HA_TOKEN` + `HA_NOTIFY`: phone notification when a build finishes
+- `AUDIOBOOK_POST_BUILD`: a command to run after each build
+- `WHISPER_URL`: an OpenAI-compatible transcription endpoint for `verify.py`
+
+Keep API keys in your environment or secret manager, never in this folder.
+
+## Storyteller toolkit (`storyteller/`)
+
+| Script | What it does |
+|---|---|
+| `audit.py` | Lists every read-along by aligned-audio %, unaligned tracks and `not-found` chapters, from Storyteller's `report.json` files |
+| `findboundaries.py` | Offline reimplementation of Storyteller's chapter-placement test (5-word n-gram votes, 1,000-word bins, 50% / 20% cut-offs). Predicts which chapters will fail before you queue |
+| `tcheck.py` | Compares each chapter's start and end anchors and body with a captured transcript |
+| `zwsp.py`, `zwsp_phrase.py` | Insert invisible U+200B into numbers or an over-repeated phrase, so they stop spreading Storyteller's votes |
+| `alignment_edition.py` | Builds an "alignment edition" of an EPUB: strips endnote markers, hidden page numbers and unread figures, and adds hidden sentence breaks to run-on prose |
+| `footnotes_inline.py` | Turns end-of-section footnotes into same-file `noteref`/`aside` pairs, so Storyteller reads them where the narrator does |
+
+The *why* behind each one is in [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md).
+
+## Credits
+
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and its [misaki](https://github.com/hexgrad/misaki) phonemizer
+- [mlx-audio](https://github.com/Blaizzy/mlx-audio) for running Kokoro and Qwen3-TTS on Apple Silicon
+- [Storyteller](https://gitlab.com/storyteller-platform/storyteller) (MIT). The scripts in `storyteller/` reimplement its
+  published alignment logic in Python to predict its results; no Storyteller code is included.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

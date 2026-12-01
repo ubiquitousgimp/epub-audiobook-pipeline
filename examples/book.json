@@ -1,0 +1,21 @@
+{
+ "_note": "Example config. Fields starting with _ are ignored. Replace the hrefs with your EPUB's chapter files (unzip -l the EPUB).",
+ "id": "my-book",
+ "title": "A Public Domain Novel",
+ "author": "An Author",
+ "year": "1900",
+ "genre": "Fiction",
+ "comment": "Narrated by Kokoro TTS (am_michael) with character voices.",
+ "epub": "my-book.epub",
+ "cover": "OEBPS/images/cover.jpg",
+ "backend": "kokoro",
+ "dialogue": {"open": "“", "close": "”"},
+ "heading": {"tags": ["h1", "h2"]},
+ "section": {"break_classes": ["scene-break"]},
+ "skip_classes": ["pagenum"],
+ "units": [
+  {"id": "ch01", "href": "OEBPS/chapter-001.xhtml"},
+  {"id": "ch02", "href": "OEBPS/chapter-002.xhtml"},
+  {"id": "ch03", "href": "OEBPS/chapter-003.xhtml"}
+ ]
+}
