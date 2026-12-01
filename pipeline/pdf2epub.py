@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """PDF (text layer, academic/trade layout) -> clean EPUB 3 for Storyteller and the audiobook pipeline.
 Built for one publisher's essay-collection layout, and driven by regexes you can adjust at the top:
-strips the per-page download watermark, running heads/feet and first-page copyright lines, parses the table of contents
-for parts/chapters/authors, re-flows lines into paragraphs (dictionary-checked de-hyphenation), keeps subheads
+leaves out the page furniture that should not be read aloud on every page (running heads and feet, per-page download
+notices, the edition/editor/copyright line under each chapter opening), parses the table of contents for
+parts/chapters/authors, re-flows lines into paragraphs (dictionary-checked de-hyphenation), keeps subheads
 and epigraphs, drops endnotes, footnote markers and the index.
 Usage: pdf2epub.py <pdf> <out.epub> --title T --author A [--subtitle S] [--year Y] [--toc-pages 6-9] [--body-start 15] [--intro-page 16]
 The three page options are PDF page numbers; their defaults suit the book this was written for, so check them against yours.
@@ -10,7 +11,7 @@ Needs poppler (pdftotext, pdftoppm)."""
 import argparse, re, subprocess, zipfile, html, uuid
 from pathlib import Path
 
-WATERMARK = re.compile(r"Downloaded from https?://")
+PAGE_NOTICE = re.compile(r"Downloaded from https?://")    # a notice line repeated on every page; not part of the text to narrate
 RUNHEAD = re.compile(r"^\s*(\d{1,3}|[ivxl]{1,6})\s{2,}\S|^\s*\S.*\s{2,}(\d{1,3}|[ivxl]{1,6})\s*$|^\s*(\d{1,3}|[ivxl]{1,6})\s*$")
 FIRSTPAGE_FOOT = re.compile(r"^(.{3,120}, \w+ Edition\.|Edited by .*\.|© \d{4} .*)$")   # "<Title>: <Subtitle>, First Edition." / editor / copyright line under each chapter opening
 NOTES = re.compile(r"^\s*Notes\s*$")
@@ -21,7 +22,7 @@ FOOTNOTE_MARK = re.compile(r"(?<=[A-Za-z.,;:!?”’)])(\d{1,2})(?=[\s,.;:”’
 WORDS = set(w.strip().lower() for w in open("/usr/share/dict/words")) if Path("/usr/share/dict/words").exists() else set()
 
 def page_lines(page):
-    out = [re.sub(r"-\u00ad\s*", "-", l).rstrip() for l in page.split("\n") if not WATERMARK.search(l)]   # "post-\xad     human" -> "post-human"
+    out = [re.sub(r"-\u00ad\s*", "-", l).rstrip() for l in page.split("\n") if not PAGE_NOTICE.search(l)]   # "post-\xad     human" -> "post-human"
     while out and not out[0].strip(): out.pop(0)
     while out and not out[-1].strip(): out.pop()
     # running head / foot: first or last non-empty line that is a page number with or without a title
@@ -160,7 +161,7 @@ def main():
         """Blank versos are missing from this PDF, so printed->pdf offsets drift (by 6 pages near the end): scan forward
         from the previous start for the page whose first line is the bare chapter number / 'Part N' / 'Index'."""
         for i in range(after + 1, len(pages) + 1):
-            ls = [l.strip() for l in pages[i - 1].split("\n") if l.strip() and not WATERMARK.search(l)]   # raw: page_lines would pop the bare chapter number as a page number
+            ls = [l.strip() for l in pages[i - 1].split("\n") if l.strip() and not PAGE_NOTICE.search(l)]   # raw: page_lines would pop the bare chapter number as a page number
             if not ls: continue
             top = " ".join(ls[:16]).replace("\u00ad", "")
             if e[0] == "part" and re.fullmatch(rf"Part {e[1]}", ls[0], flags=re.I) and e[2].split()[0].lower() in top.lower(): return i
