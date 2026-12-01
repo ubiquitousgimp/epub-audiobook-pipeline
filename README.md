@@ -19,11 +19,12 @@ book's endnotes to an audiobook that skipped them (see [docs/ENDNOTES.md](docs/E
 - **Multiple voices (optional).** Every quote is numbered. A language model (any agent, with the prompt in
   `pipeline/attrib_prompt.md`) only says *who* speaks quote *n*, never repeats the text, so no words can be dropped or
   invented. `build.py cast` assigns voices by gender, and you hand-pick the main characters. `audition.py` renders one line in
-  every candidate voice so you can choose by ear.
+  every candidate Kokoro voice so you can choose by ear (run `export_script.py` first: `audition.py` reads the master script it writes).
 - **Pronunciation.** Per-book `lexicon.json`: word → IPA, passed inline to Kokoro's phonemizer (misaki) as `[Word](/ipa/)`.
+  Changing an entry re-renders only the chunks that contain that word.
 - **Text cleanup for speech.** Dates, spaced ellipses, `&`, epigraph dashes and Spanish honorifics (misaki reads "Sr" as
   "ess-ar"); sentence splitting that breaks overlong sentences at `; : ,` or dashes nearest the middle.
-- **Audio that sounds finished.** Silence trimmed at −50 dB with 30 ms kept at each edge, 8 ms fades so joins never click,
+- **Audio that sounds finished.** Silence trimmed at −50 dB with 50 ms kept at each edge, 8 ms fades so joins never click,
   every chunk levelled to −20 dB RMS. Pause lengths were tuned by ear for listening at 2–2.5×: between pieces of one long line 0.25 s,
   same speaker 0.30 s, speaker change 0.40 s, paragraph 0.80 s, section break 1.4 s, heading 1.5 s, end of chapter 2.0 s.
 - **Catches bad chunks automatically.** Each chunk's length is checked against its character count (1/40 to 1/5.5 seconds per
@@ -49,12 +50,26 @@ Hard-won notes:
   and `build.py` also restarts the synth process if it passes 2.5 GB.
 - Mux with `-f ipod`, not `-f mp4`. macOS treats every `.m4b` as DRM-protected, so rename a copy to `.m4a` to play it in
   QuickTime.
-- Paid backends are protected by a preflight check: `build.py` refuses to render unless the book has full speaker
-  attribution, delivery tags, a complete cast and a recorded narrator audition.
+
+### Paid backends
+
+A paid backend gets the full treatment or nothing. `build.py` runs a preflight check before `plan`, `synth` and `all`, and
+refuses to render with a paid backend unless:
+
+- `book.json` sets `dialogue`, so quotes are split out;
+- every unit with quotes has `scripts/<unit>.json` with a speaker for every quote, and the delivery-tag pass has been run
+  (`pipeline/tag_prompt.md` writes `scripts/<unit>.tags.json`; a `tags` key inside `scripts/<unit>.json` overrides it);
+- `cast.json` has a `backends.<name>` section with a `narrator`, and a voice for every speaker with three or more lines (or
+  a reason under `narrator_reads` for leaving one to the narrator);
+- `backends.<name>.audition.approved` records the narrator you picked after listening to candidates.
+
+`build.py <book-dir> preflight` runs the check on its own and lists what is missing. `build.py plan` prints the credits a
+render would cost before anything is spent.
 
 ## Quick start
 
-Requirements: macOS on Apple Silicon for the local backends, Python 3.11+, `ffmpeg` on `PATH`.
+Requirements: macOS on Apple Silicon for the local backends, Python 3.11 or 3.12 (the misaki phonemizer does not install
+on 3.13 or later), `ffmpeg` on `PATH`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -71,15 +86,23 @@ The finished book lands in `books/my-book/<Title>.m4b`. `books/` is ignored by g
 `id` and `href`), set `dialogue` to the book's quote marks (or `null` for a single-voice book), and say how headings
 (`heading.tags`, `number_class`) and section breaks (`section.break_classes`) are marked. `examples/book.json` is a filled-in
 example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_regex`, `table_cells` and per-unit `split`,
-`prepend`/`append` and `spoken_before` for unusual books.
+`prepend`/`append` and `spoken_before` for unusual books. Numeric dates are read month first (`09/22/14` is September 22nd,
+2014); set `"date_order": "dmy"` for a book that writes the day first (`2/5/92` is then May 2nd, 1992).
 
 Optional settings (environment variables):
 - `AUDIOBOOK_CACHE`: chunk cache folder (default `~/AudiobookCache`)
 - `NTFY_URL`, or `HA_URL` + `HA_TOKEN` + `HA_NOTIFY`: phone notification when a build finishes
 - `AUDIOBOOK_POST_BUILD`: a command to run after each build
 - `WHISPER_URL`: an OpenAI-compatible transcription endpoint for `verify.py`
+- `AUDIOBOOK_BACKEND`: render with a different backend than the one in `book.json`
+- `AUDIOBOOK_WORKERS`, `AUDIOBOOK_MAX_CHUNKS`: parallel requests, and a cap on chunks per run (useful for a cheap test)
+- `ELEVENLABS_MODEL`, `QWEN3_TTS_MODEL`: override a backend's model
 
 Keep API keys in your environment or secret manager, never in this folder.
+
+Two more helpers live in `pipeline/`: `mp3s_to_m4b.py` joins a folder of per-chapter audio files into one chaptered `.m4b`,
+and `pdf2epub.py` turns a text-layer PDF of an essay collection into a clean EPUB (needs poppler; written for one layout,
+so expect to adjust its patterns).
 
 ## Storyteller toolkit (`storyteller/`)
 

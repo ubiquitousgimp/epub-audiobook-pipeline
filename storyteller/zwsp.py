@@ -4,7 +4,8 @@ phrases hundreds of times, which otherwise smear its chapter-location votes (num
 import zipfile, re, sys, os
 src, dst = sys.argv[1], sys.argv[2]
 TAG = re.compile(r"(<[^>]+>)")
-def fix_text(t): return re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "​" + m.group(2), t)
+ENT = re.compile(r"(&#?\w+;)")      # never touch character references: "&#160;" split in two is no longer valid XHTML
+def fix_text(t): return "".join(p if ENT.fullmatch(p) else re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "\u200b" + m.group(2), p) for p in ENT.split(t))
 zin = zipfile.ZipFile(src); zout = zipfile.ZipFile(dst, "w"); n = 0
 for it in zin.infolist():
     data = zin.read(it.filename)
@@ -14,7 +15,7 @@ for it in zin.infolist():
         parts = TAG.split(body); out = []
         for p in parts:
             if p.startswith("<"): out.append(p)
-            else: p2 = fix_text(p); n += p2.count("​") - p.count("​"); out.append(p2)
+            else: p2 = fix_text(p); n += p2.count("\u200b") - p.count("\u200b"); out.append(p2)
         data = (head + "<body" + "".join(out)).encode("utf8") if head or h.startswith("<body") else "".join(out).encode("utf8")
     zout.writestr(it, data, compress_type=zipfile.ZIP_DEFLATED)
 zout.close(); print(os.path.basename(dst)[:60], "numbers split:", n, "|", os.path.getsize(dst) // 1024, "KB")

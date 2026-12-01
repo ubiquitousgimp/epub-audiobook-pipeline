@@ -32,7 +32,7 @@ class Backend:
         return squeeze_pauses(np.concatenate(outs), self.sr) if outs else np.zeros(0, np.float32)
 
 def squeeze_pauses(a, sr, thresh_db=-45.0, max_s=0.32, min_run_s=0.45):
-    """Qwen leaves long dead air between sentences inside one chunk (user: 'disjointed', 2026-10-15). Any internal run
+    """Qwen leaves long dead air between sentences inside one chunk, which sounds disjointed. Any internal run
     of near-silence longer than min_run_s is shortened to max_s; build.py's own pause table then rules the spacing."""
     if len(a) < sr: return a
     quiet = np.abs(a) < 10 ** (thresh_db / 20); out = []; i = 0; n = len(a); keep = int(max_s * sr); min_run = int(min_run_s * sr)

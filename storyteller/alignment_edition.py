@@ -3,13 +3,17 @@
 copy of each ebook under $STORYTELLER_ASSETS/<Book>/text/ (Storyteller's data/assets folder) and writes
 <Title> - <Author> (alignment edition).epub to $OUT_DIR. Fixes the three things that make Storyteller's
 aligner report chapters "not-found": endnote/footnote markers glued to sentence ends, page-number / hidden spans and
-unnarrated figures, and sentences of thousands of characters (split=True turns ", " into ". " every ~220 chars once a
-paragraph passes 600). Diagnose first with the per-book .storyteller/report.json (audit.py, findboundaries.py).
+unnarrated figures, and sentences of thousands of characters (split=True adds a hidden sentence break after a comma
+every ~220 chars once a paragraph passes 600; split="visible" writes real periods instead). Diagnose first with the per-book .storyteller/report.json (audit.py, findboundaries.py).
 Edit the `jobs` dict (the entries below are examples), then run it where the assets live. Always check visible-char loss stays ~1% or less."""
-import zipfile, re, glob, os, statistics
+import zipfile, re, glob, os
 os.chdir(os.environ.get("STORYTELLER_ASSETS", "assets")); OUT = os.path.abspath(os.environ.get("OUT_DIR", "alignment-editions")); os.makedirs(OUT, exist_ok=True)
-def split_long(html, soft=220, trigger=600):
-    """Inside each <p>, once a paragraph's visible text exceeds `trigger`, turn ', ' / '; ' / ' – ' into sentence ends every ~soft chars."""
+HIDDEN = '<span style="display:none">.</span>'
+def split_long(html, soft=220, trigger=600, visible=False):
+    """Inside each <p>, once a paragraph's visible text exceeds `trigger`, end a sentence at a ', ' or '; ' every ~soft chars.
+    Default: keep the comma and add a hidden period after it. Storyteller's sentence splitter sees ',. next' and accepts a
+    period followed by a lowercase word, while its reader shows the page unchanged. visible=True replaces the comma with a
+    real period: use it for a reader app that ignores display:none (it would show ',.' at every break)."""
     def fix(m):
         p = m.group(0); vis = re.sub(r"<[^>]+>", "", p)
         if len(vis) < trigger: return p
@@ -19,8 +23,8 @@ def split_long(html, soft=220, trigger=600):
             if ch == "<": intag = True
             if intag:
                 out.append(ch); intag = ch != ">"; i += 1; continue
-            if count >= soft and p.startswith(", ", i) : out.append(". "); count = 0; i += 2; continue
-            if count >= soft and p.startswith("; ", i): out.append(". "); count = 0; i += 2; continue
+            if count >= soft and (p.startswith(", ", i) or p.startswith("; ", i)):
+                out.append(". " if visible else ch + HIDDEN + " "); count = 0; i += 2; continue
             out.append(ch); count += 1; i += 1
         return "".join(out)
     return re.sub(r"<p\b[^>]*>.*?</p>", fix, html, flags=re.S)
@@ -49,7 +53,7 @@ def clean(html, sup=True, noteref=True, img=True, table=False, split=False, epig
     if table: html, k = re.subn(r"<table\b.*?</table>", "", html, flags=re.S); n += k
     if epigraph:   # nested blockquote epigraphs -> one plain paragraph
         html, k = re.subn(r"(?:<blockquote\b[^>]*>\s*)+(.*?)(?:\s*</blockquote>)+", r'<p class="epigraph">\1</p>', html, flags=re.S); n += k
-    if split: html = split_long(html)
+    if split: html = split_long(html, visible=(split == "visible"))
     return html, n
 jobs = {   # Storyteller asset folder name -> (output file name, options). Examples:
  "Some Footnoted History": ("Some Footnoted History - Author (alignment edition).epub", dict()),            # strip markers, hidden spans, figures

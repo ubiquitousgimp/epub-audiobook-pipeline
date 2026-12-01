@@ -1,4 +1,4 @@
-# Versions this pipeline was last run with (Python 3.12, macOS on Apple Silicon).
+# Versions this pipeline was last run with (Python 3.12, macOS on Apple Silicon). misaki needs Python below 3.13.
 numpy>=2.0
 soundfile>=0.12
 beautifulsoup4>=4.12

@@ -1,5 +1,5 @@
 """Usage: render.py <work-dir>  renders plan.json notes to clips/<n>.wav with Kokoro (voice af_heart)"""
-import sys, json, re, numpy as np, soundfile as sf
+import sys, json, numpy as np, soundfile as sf
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build, backends

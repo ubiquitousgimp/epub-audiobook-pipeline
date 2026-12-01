@@ -2,7 +2,7 @@
 ELEVENLABS_API_KEY environment variable (inject it from your secret manager; never commit it). Audio arrives as MP3
 and is decoded to 24 kHz float32 with ffmpeg so the rest of the pipeline is unchanged.
 Cost: 'character-cost' header per request is summed and logged. Audio tags like [sighs] pass through."""
-import json, logging, os, ssl, subprocess, time, urllib.request, urllib.error
+import http.client, json, logging, os, ssl, subprocess, time, urllib.request, urllib.error
 import numpy as np
 import certifi
 SSL = ssl.create_default_context(cafile=certifi.where())   # python.org Python has no system CA bundle
@@ -43,6 +43,9 @@ class Backend:
                 if e.code in (429, 500, 502, 503) and attempt < 7: time.sleep((8 if e.code == 429 else 3) * (attempt + 1)); continue   # 429 = concurrency cap (5): back off hard
                 if b"content_against_policy" in msg: raise ContentBlocked(text[:120])
                 raise RuntimeError(f"elevenlabs {e.code}: {msg!r}")
+            except (OSError, http.client.HTTPException) as e:      # timeout or dropped connection: wait and ask again
+                if attempt == 7: raise RuntimeError(f"elevenlabs network error after 8 tries: {e}")
+                time.sleep(3 * (attempt + 1))
         self.calls += 1; self.chars += int(cost) if cost and cost.isdigit() else len(text)
         if self.calls % 50 == 0: log.info(f"elevenlabs: {self.calls} calls, {self.chars} characters billed so far")
         pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", str(self.sr), "pipe:1"],

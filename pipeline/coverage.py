@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Coverage check: what text in each unit's EPUB file will NOT be narrated? Run after extract.py, before building.
-Rule (user, 2026-10-25): narrate everything inside a chapter (sidebars, boxes, lists, pull quotes); only skip WHOLE
+Rule: narrate everything inside a chapter (sidebars, boxes, lists, pull quotes); only skip WHOLE
 sections (notes, index, equations). Anything unspoken in the middle of a chapter breaks Storyteller read-alongs.
   coverage.py <book-dir> [min_words=8]      lists every unspoken block >= min_words with its position"""
 import sys, re, json, zipfile, html, difflib

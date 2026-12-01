@@ -10,3 +10,16 @@ books/
 *.wav
 *.log
 .env
+# Source PDFs, Storyteller exports and endnote work files also hold book text.
+*.pdf
+*.zip
+*.flac
+*.ogg
+*.opus
+*.mp4
+transcriptions/
+alignment-editions/
+notes.json
+plan.json
+locations.json
+added.json

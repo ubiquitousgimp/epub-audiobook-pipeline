@@ -6,7 +6,7 @@ Usage: export_script.py <book-dir>"""
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import build
-book = build.Book(sys.argv[1]); cast = book.cast
+book = build.Book(sys.argv[1]); cast = book.cast_kokoro      # top level of cast.json: the Kokoro cast plus cast_info, whatever backend the book renders with
 lex = json.load(open(book.dir / "lexicon.json")) if (book.dir / "lexicon.json").exists() else {}
 segments, counts = [], {}
 for u in book.units:

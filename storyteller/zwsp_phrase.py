@@ -4,10 +4,9 @@ import zipfile, re, sys, os
 src, dst, pat, word = sys.argv[1], sys.argv[2], re.compile(sys.argv[3]), sys.argv[4]
 TAG = re.compile(r"(<[^>]+>)"); n = 0
 def fix(t):
-    global n
     def r(m):
         global n; n += 1; s = m.group(0); i = s.lower().find(word.lower())
-        return s[:i + 2] + "​" + s[i + 2:] if i >= 0 else s
+        return s[:i + 2] + "\u200b" + s[i + 2:] if i >= 0 else s
     return pat.sub(r, t)
 zin = zipfile.ZipFile(src); zout = zipfile.ZipFile(dst, "w")
 for it in zin.infolist():

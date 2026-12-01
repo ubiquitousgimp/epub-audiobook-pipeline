@@ -20,11 +20,12 @@ sys.path.insert(0, str(PIPE))
 import backends
 
 NARRATOR_KEYS = {"-", "narrator", ""}   # add your first-person narrator's speaker label here if attribution uses their name
-# pauses in seconds (user-tuned 2026-10-05: listens at 2–2.5x, wanted slightly longer gaps)
+# pauses in seconds, tuned by ear for listening at 2-2.5x speed
 P_WITHIN, P_SAME, P_CHANGE, P_PARA, P_BREAK, P_NUM, P_TITLE, P_END = 0.25, 0.30, 0.40, 0.80, 1.4, 0.8, 1.5, 2.0
 MAX_CHUNK, HARD_MAX = 320, 420
 CHUNK_SIZES = {"kokoro": (320, 420), "elevenlabs": (1400, 1800)}   # v4 takes 5k chars; long chunks = fewer seams in long sentences (book.json "chunk": [soft, hard] overrides)
 PAID = {"elevenlabs"}                       # backends that cost money: preflight and the cost estimate apply to every voice routed to them
+IPA_LINKS = {"kokoro"}                      # backends that read lexicon.json as inline [word](/ipa/) links (the others set ipa_links = False)
 TAGGED = {"elevenlabs", "qwen3tts"}         # backends that use the per-line delivery tags ([whispers]: v4 audio tag / Qwen3-TTS instruct)
 CREDITS_PER_CHAR = {"elevenlabs": 0.44}     # measured 2026-10-13 at the eleven_v4 list rate (0.12 during the launch discount that ended Oct 12)
 # af_nicole is Kokoro's whisper/ASMR voice: never put it in a pool (2026-10-06)
@@ -92,14 +93,21 @@ def ordinal(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd',
 def year_words(y):
     """2014 -> 'twenty fourteen': LLM-style TTS misreads bare 4-digit years ('21-4', '10,015' heard in a test build)."""
     if 2000 <= y <= 2009: return "two thousand" + ("" if y == 2000 else " " + numword(y - 2000).lower())
-    return f"{numword(y // 100).lower()} {numword(y % 100).lower()}"
+    c, r = divmod(y, 100)
+    if r == 0: return f"{numword(c).lower()} hundred"                     # 1900
+    if r < 10: return f"{numword(c).lower()} oh {numword(r).lower()}"      # 1905 -> "nineteen oh five"
+    return f"{numword(c).lower()} {numword(r).lower()}"
+def full_year(yy): return yy + (2000 if yy < 40 else 1900)               # 09/22/14 -> 2014, 01/11/76 -> 1976; a fixed pivot (not today's date) keeps chunk ids stable
 
-def speech_normalize(t):
+_D, _M = r"(0?[1-9]|[12]\d|3[01])", r"(0?[1-9]|1[0-2])"
+def speech_normalize(t, dmy=False):
     t = t.replace("&", " and ").replace(" ", " ")
     t = re.sub(r"\bSra\b\.?", "Señora", t); t = re.sub(r"\bSr\b\.?", "Señor", t); t = re.sub(r"\bSrta\b\.?", "Señorita", t)
     t = re.sub(r"^[—–\-•·▪]+\s*", "", t)                   # epigraph attributions start with an em dash; bullets
-    t = re.sub(r"\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(\d{2}|\d{4})\b",
-               lambda m: f"{MONTHS[int(m.group(1))]} {ordinal(int(m.group(2)))}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else 2000 + int(m.group(3)))}", t)   # 09/22/14, 04/03/2015 diary dates
+    def date(m):          # 09/22/14, 04/03/2015 diary dates; with book.json "date_order": "dmy" the day comes first (2/5/92 = May 2nd)
+        mo, d = (int(m.group(2)), int(m.group(1))) if dmy else (int(m.group(1)), int(m.group(2)))
+        return f"{MONTHS[mo]} {ordinal(d)}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else full_year(int(m.group(3))))}"
+    t = re.sub(rf"\b{_D}/{_M}/(\d{{2}}|\d{{4}})\b" if dmy else rf"\b{_M}/{_D}/(\d{{2}}|\d{{4}})\b", date, t)
     t = re.sub(r"(\. ){2,}\.", "…", t)                       # ". . . ." spaced ellipsis -> …
     return re.sub(r"\s+", " ", t).strip()
 
@@ -163,10 +171,21 @@ def merge_bare_punct(spans):
         else: out.append([k, t])
     return out
 
+def load_script(book, unit):
+    """scripts/<unit>.json (who speaks each quote) plus the delivery-tag pass. tag_prompt.md writes the tags to a file of
+    their own, scripts/<unit>.tags.json; they are used unless the script already has that key (hand-edited tags win)."""
+    p = book.scripts / f"{unit}.json"; sp = jload(p) if p.exists() else {}
+    tp = book.scripts / f"{unit}.tags.json"
+    if tp.exists():
+        t = jload(tp)
+        for k in ("tags", "para_tags"):
+            if k in t and k not in sp: sp[k] = t[k]
+    return sp
+
 def plan_unit(book, unit):
     doc = jload(book.text / f"{unit}.json"); cast = book.cast; ucfg = book.unit_cfg[unit]
     sp_path = book.scripts / f"{unit}.json"
-    sp = jload(sp_path) if sp_path.exists() else {}
+    sp = load_script(book, unit)
     speakers = sp.get("speakers", {}); tags = sp.get("tags", {})          # tags are applied only to chunks whose backend is in TAGGED
     ptags = sp.get("para_tags", {})      # narration delivery tags keyed by paragraph index (diaries, essays): every chunk of that paragraph carries it
     if not sp_path.exists() and book.cfg.get("dialogue"): log.warning(f"{unit}: no scripts/{unit}.json; all dialogue -> narrator")
@@ -177,13 +196,13 @@ def plan_unit(book, unit):
         for k, v in say.items(): text = text.replace(k, v)
         if book.cfg.get("bracket_glosses") == "parens":     # editorial [gloss] / [attribution] -> (…): misaki turns bare brackets into unknown tokens; a/b -> "a or b"
             text = re.sub(r"\[([^\]]+)\](?!\(/)", lambda m: "(" + re.sub(r"(?<=\w)/(?=\w)", " or ", m.group(1)) + ")", text)
-        text = speech_normalize(text)
+        text = speech_normalize(text, book.cfg.get("date_order") == "dmy")
         if not re.search(r"\w", text): return      # nothing pronounceable (a lone '.' or dash) - never send to TTS
         chunks.append({"text": text, "voice": voice["voice"], "speed": voice.get("speed", 1.0), "pause": pause, "speaker": voice.get("_name", ""), "backend": voice["backend"]})
     if unit == book.units[0]:
         fm = book.cfg.get("front_matter", [])
         for i, line in enumerate(fm): add(line, nar, P_TITLE if i == len(fm) - 1 else P_NUM)
-    for line in doc.get("spoken_before", []): add(line, nar, P_TITLE)      # e.g. "Part One: On Espresso."
+    for line in doc.get("spoken_before", []): add(line, nar, P_TITLE)      # e.g. "Part One: The Voyage."
     if doc["number"]:
         n = int(re.sub(r"\D", "", doc["number"]))
         add(f"Chapter {numword(n)}.", nar, P_NUM); add(title_case(doc["title"]) + ".", nar, P_TITLE)
@@ -196,7 +215,7 @@ def plan_unit(book, unit):
         if p["kind"] == "break":
             if chunks: chunks[-1]["pause"] = P_BREAK
             continue
-        if p["kind"] == "clip":          # a real recording spliced in (e.g. the Library of Congress ex-slave interviews quoted in books/wassup)
+        if p["kind"] == "clip":          # a real recording spliced in (e.g. an archive interview the book quotes)
             src = book.dir / p["file"]; cid = "clip-" + hashlib.sha1(src.read_bytes()).hexdigest()[:12]
             if chunks: chunks[-1]["pause"] = max(chunks[-1]["pause"], P_CHANGE)
             chunks.append({"text": f"[recording: {p.get('label', src.name)}]", "voice": "clip", "speed": 1.0, "pause": P_PARA, "speaker": "clip",
@@ -230,7 +249,8 @@ def plan_unit(book, unit):
                 add(piece, v, pause)
     if chunks: chunks[-1]["pause"] = P_END
     for i, c in enumerate(chunks):
-        c["i"] = i; c["id"] = c.pop("fixed_id", None) or hashlib.sha1(f"{c['text']}|{c['voice']}|{c['speed']}".encode()).hexdigest()[:12]   # content-addressed: inserting/removing a chunk never invalidates the others
+        said = book.apply_lexicon(c["text"]) if c["backend"] in IPA_LINKS else c["text"]     # hash what the model is given: a lexicon edit then re-renders the chunks that contain the word, and no others
+        c["i"] = i; c["id"] = c.pop("fixed_id", None) or hashlib.sha1(f"{said}|{c['voice']}|{c['speed']}".encode()).hexdigest()[:12]   # content-addressed: inserting/removing a chunk never invalidates the others
         if c.get("clip"):                # materialise the recording as this chunk's wav: mono, backend rate, speech loudness, so synth skips it
             dst = chunk_wav(book, unit, c); dst.parent.mkdir(parents=True, exist_ok=True)
             if not dst.exists():
@@ -247,12 +267,12 @@ def chunk_wav(book, unit, c): return book.cache_dir(c.get("backend", book.backen
 
 def cost_summary(book, units):
     """What a synth of these units would render per backend, and what the paid ones would cost (uncached chunks only)."""
-    tot = {}
+    tot = {}; seen = set()
     for u in units:
         for c in jload(book.out / u / "plan.json")["chunks"]:
-            b = c.get("backend", book.backend_name); t = tot.setdefault(b, [0, 0, 0])
+            b = c.get("backend", book.backend_name); t = tot.setdefault(b, [0, 0, 0]); p = chunk_wav(book, u, c)
             t[0] += 1; t[1] += len(c["text"])
-            if not valid_wav(chunk_wav(book, u, c)): t[2] += len(c["text"])
+            if p not in seen and not valid_wav(p): t[2] += len(c["text"]); seen.add(p)     # a repeated line is rendered (and billed) once per unit
     for b, (n, chars, todo) in sorted(tot.items()):
         cost = f", ~{int(todo * CREDITS_PER_CHAR[b]):,} credits to render" if b in CREDITS_PER_CHAR else ""
         log.info(f"plan: {b}: {n} chunks, {chars:,} chars, {todo:,} chars not yet rendered{cost}")
@@ -320,8 +340,11 @@ def render_with_fallback(book, be, c, kw):
 def synth_unit(book, unit, bes, push_every=100):
     """bes: dict of loaded backends by name, filled lazily (a mixed cast loads two; the dict persists across units)."""
     plan = jload(book.out / unit / "plan.json")
-    todo = [c for c in plan["chunks"] if not valid_wav(chunk_wav(book, unit, c))]
-    todo = todo[:int(os.environ.get("AUDIOBOOK_MAX_CHUNKS", 10**9))]
+    todo = {}
+    for c in plan["chunks"]:        # identical lines ("No," twice) share one wav: render it once. Two workers writing the same
+        p = chunk_wav(book, unit, c)    # file used to collide, and a paid backend billed every repeat
+        if p not in todo and not valid_wav(p): todo[p] = c
+    todo = list(todo.values())[:int(os.environ.get("AUDIOBOOK_MAX_CHUNKS", 10**9))]
     log.info(f"{unit}: {len(todo)} of {len(plan['chunks'])} chunks to synthesize")
     by_i = {c["i"]: c for c in plan["chunks"]}
     for bname in sorted({c.get("backend", book.backend_name) for c in todo}):
@@ -417,18 +440,20 @@ def build_cast(book):
                               "f": ["af_bella", "bf_emma", "af_sarah", "bf_alice", "af_sky", "af_jessica", "bf_isabella", "af_kore", "af_nova"]})
     counts, info = {}, {}
     for f in sorted(book.scripts.glob("*.json")):
-        d = jload(f)
-        for q, s in d["speakers"].items(): counts[s] = counts.get(s, 0) + 1
+        d = jload(f)                      # scripts/<unit>.tags.json files sit in the same folder and have no speakers
+        for q, s in d.get("speakers", {}).items(): counts[s] = counts.get(s, 0) + 1
         for s, meta in d.get("cast", {}).items(): info.setdefault(s, meta)
     cast["line_counts"] = dict(sorted(counts.items(), key=lambda x: -x[1])); cast["cast_info"] = info
     used = {v["voice"] for v in cast["voices"].values()} | {cast["narrator"]["voice"]}; idx = {"m": 0, "f": 0}
     for s, n in cast["line_counts"].items():
         if s in NARRATOR_KEYS or s in cast["voices"]: continue
         g = info.get(s, {}).get("gender", "?"); g = g if g in ("m", "f") else "m"
-        free = [v for v in cast["pools"][g] if v not in used] or cast["pools"][g]
-        v = free[idx[g] % len(free)]; idx[g] += 1; used.add(v)
+        pool = cast["pools"][g]; free = [v for v in pool if v not in used]
+        if free: v = free[0]                                # pools are in order of preference: take the best voice nobody has yet
+        else: v = pool[idx[g] % len(pool)]; idx[g] += 1     # more speakers than voices: go round the pool again
+        used.add(v)
         cast["voices"][s] = {"voice": v, "speed": 1.0, "auto": True}
-    cast["voices"].setdefault("unknown", {"voice": cast["narrator"]["voice"], "speed": 1.0})   # never am_adam (user rule)
+    cast["voices"].setdefault("unknown", {"voice": cast["narrator"]["voice"], "speed": 1.0})   # speakers with no voice of their own read in the narrator's
     jsave(book.dir / "cast.json", cast)
     log.info("cast: " + ", ".join(f"{s}={cast['voices'][s]['voice']}({n})" for s, n in list(cast["line_counts"].items())[:14] if s in cast["voices"]))
 
@@ -456,7 +481,7 @@ def push(msg, title="Audiobook"):
 # ----------------------------------------------------------------- main
 EXEMPT_SPEAKERS = NARRATOR_KEYS | {"Document", "Scripture", "unknown"}
 def preflight(book):
-    """A paid backend gets 'the full treatment' or nothing (user rule, 2026-10-09): quotes split, a speaker+tag script
+    """A paid backend gets 'the full treatment' or nothing: quotes split, a speaker+tag script
     for every unit that has quotes, an explicit per-backend voice for every speaker with 3+ lines (or a reasoned
     narrator_reads entry), and a user-approved narrator audition recorded in cast.json."""
     paid = sorted(b for b in book.backends_used() if b in PAID)
@@ -470,10 +495,10 @@ def preflight(book):
         if nq == 0: continue
         sf = book.scripts / f"{u}.json"
         if not sf.exists(): probs.append(f"scripts/{u}.json missing: {nq} quotes unattributed and untagged"); continue
-        d = jload(sf); sp = d.get("speakers", {})
+        d = load_script(book, u); sp = d.get("speakers", {})
         missing = [i for i in range(1, nq + 1) if str(i) not in sp]
         if missing: probs.append(f"scripts/{u}.json: {len(missing)} of {nq} quotes have no speaker")
-        if "tags" not in d: probs.append(f"scripts/{u}.json: no 'tags' key, the tag pass was not run")
+        if "tags" not in d: probs.append(f"scripts/{u}.json has no 'tags' key and there is no scripts/{u}.tags.json: the tag pass was not run")
         for v in sp.values(): counts[v] = counts.get(v, 0) + 1
     aud = {}
     for b in paid:
@@ -494,7 +519,7 @@ def preflight(book):
     if probs:
         for pr in probs: log.error("preflight: " + pr)
         if os.environ.get("AUDIOBOOK_SKIP_PREFLIGHT") != "1":
-            raise SystemExit(f"{'/'.join(paid)} preflight failed with {len(probs)} problem(s): paid voices get the full treatment first (README: Full treatment)")
+            raise SystemExit(f"{'/'.join(paid)} preflight failed with {len(probs)} problem(s): paid voices get the full treatment first (README: Paid backends)")
     big = [s for s, n in counts.items() if n >= 3 and s not in EXEMPT_SPEAKERS]
     routed = sorted(s for s, v in book.cast["voices"].items() if v.get("backend"))
     log.info(f"preflight ok: {len(counts)} speakers, {len(big)} with 3+ lines, paid backend(s) {paid}" + (f", routed voices {routed}" if routed else "")

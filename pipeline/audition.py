@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Voice audition packs: for each main speaker, one characteristic line of theirs rendered in every
-candidate voice (filtered by gender), each introduced by a spoken label, joined into
-books/<book>/audition/<speaker>.m4a.  Listen, then reply e.g. "Tamerlán -> onyx".
+candidate Kokoro voice (filtered by gender), each introduced by a spoken label, joined into
+books/<book>/audition/<speaker>.m4a.  Listen, then reply e.g. "Marek -> onyx".
+Always renders with Kokoro, whatever backend the book uses: the candidates are Kokoro voices. Run export_script.py first.
 Usage: audition.py <book-dir> [--top 8] [--speakers A,B] [--voices v1,v2]"""
 import argparse, json, subprocess, sys
 import numpy as np, soundfile as sf
@@ -13,7 +14,7 @@ master = json.load(open(next((book.dir / "master").glob("*.script.json"))))
 MALE = "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa bm_daniel bm_fable bm_george bm_lewis".split()
 FEMALE = "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nova af_river af_sarah af_sky bf_alice bf_emma bf_isabella bf_lily".split()
 speakers = a.speakers.split(",") if a.speakers else [s for s in master["cast"] if s != "narrator"][:a.top]
-be = backends.load(book.backend_name); label_voice = master.get("narrator_kokoro_voice", "am_michael"); sr = be.sr
+be = backends.load("kokoro"); label_voice = master.get("narrator_kokoro_voice", "am_michael"); sr = be.sr
 (book.dir / "audition").mkdir(exist_ok=True)
 for spk in speakers:
     info = master["cast"].get(spk, {})

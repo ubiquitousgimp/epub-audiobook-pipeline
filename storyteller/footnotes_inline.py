@@ -2,7 +2,7 @@
 inlineFootnotes places each one where the narrator reads it. Numbered endnote markers stripped; short pages blanked;
 numbers ZWSP-broken (Storyteller vote smearing).
 Usage: footnotes_inline.py in.epub out.epub"""
-import zipfile, re, sys, os, html as H
+import zipfile, re, sys, os
 src, dst = sys.argv[1], sys.argv[2]
 z = zipfile.ZipFile(src); names = z.namelist(); files = [n for n in names if "split_" in n and n.endswith(".html")]
 doc = {n: z.read(n).decode("utf8", "ignore") for n in files}
@@ -47,7 +47,8 @@ for n in files:
     doc[n] = h
 stats["orphan footnotes dropped"] = len(foot) - len(moved)
 TAG = re.compile(r"(<[^>]+>)")
-def zwsp(t): return re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "​" + m.group(2), t)
+ENT = re.compile(r"(&#?\w+;)")      # never touch character references: "&#160;" split in two is no longer valid XHTML
+def zwsp(t): return "".join(p if ENT.fullmatch(p) else re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "\u200b" + m.group(2), p) for p in ENT.split(t))
 zout = zipfile.ZipFile(dst, "w")
 for it in z.infolist():
     data = z.read(it.filename)
