@@ -168,10 +168,21 @@ def merge_bare_punct(spans):
         else: out.append([k, t])
     return out
 
+def load_script(book, unit):
+    """scripts/<unit>.json (who speaks each quote) plus the delivery-tag pass. tag_prompt.md writes the tags to a file of
+    their own, scripts/<unit>.tags.json; they are used unless the script already has that key (hand-edited tags win)."""
+    p = book.scripts / f"{unit}.json"; sp = jload(p) if p.exists() else {}
+    tp = book.scripts / f"{unit}.tags.json"
+    if tp.exists():
+        t = jload(tp)
+        for k in ("tags", "para_tags"):
+            if k in t and k not in sp: sp[k] = t[k]
+    return sp
+
 def plan_unit(book, unit):
     doc = jload(book.text / f"{unit}.json"); cast = book.cast; ucfg = book.unit_cfg[unit]
     sp_path = book.scripts / f"{unit}.json"
-    sp = jload(sp_path) if sp_path.exists() else {}
+    sp = load_script(book, unit)
     speakers = sp.get("speakers", {}); tags = sp.get("tags", {})          # tags are applied only to chunks whose backend is in TAGGED
     ptags = sp.get("para_tags", {})      # narration delivery tags keyed by paragraph index (diaries, essays): every chunk of that paragraph carries it
     if not sp_path.exists() and book.cfg.get("dialogue"): log.warning(f"{unit}: no scripts/{unit}.json; all dialogue -> narrator")
@@ -426,8 +437,8 @@ def build_cast(book):
                               "f": ["af_bella", "bf_emma", "af_sarah", "bf_alice", "af_sky", "af_jessica", "bf_isabella", "af_kore", "af_nova"]})
     counts, info = {}, {}
     for f in sorted(book.scripts.glob("*.json")):
-        d = jload(f)
-        for q, s in d["speakers"].items(): counts[s] = counts.get(s, 0) + 1
+        d = jload(f)                      # scripts/<unit>.tags.json files sit in the same folder and have no speakers
+        for q, s in d.get("speakers", {}).items(): counts[s] = counts.get(s, 0) + 1
         for s, meta in d.get("cast", {}).items(): info.setdefault(s, meta)
     cast["line_counts"] = dict(sorted(counts.items(), key=lambda x: -x[1])); cast["cast_info"] = info
     used = {v["voice"] for v in cast["voices"].values()} | {cast["narrator"]["voice"]}; idx = {"m": 0, "f": 0}
@@ -481,10 +492,10 @@ def preflight(book):
         if nq == 0: continue
         sf = book.scripts / f"{u}.json"
         if not sf.exists(): probs.append(f"scripts/{u}.json missing: {nq} quotes unattributed and untagged"); continue
-        d = jload(sf); sp = d.get("speakers", {})
+        d = load_script(book, u); sp = d.get("speakers", {})
         missing = [i for i in range(1, nq + 1) if str(i) not in sp]
         if missing: probs.append(f"scripts/{u}.json: {len(missing)} of {nq} quotes have no speaker")
-        if "tags" not in d: probs.append(f"scripts/{u}.json: no 'tags' key, the tag pass was not run")
+        if "tags" not in d: probs.append(f"scripts/{u}.json has no 'tags' key and there is no scripts/{u}.tags.json: the tag pass was not run")
         for v in sp.values(): counts[v] = counts.get(v, 0) + 1
     aud = {}
     for b in paid:
