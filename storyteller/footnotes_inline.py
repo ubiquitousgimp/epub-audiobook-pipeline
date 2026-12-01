@@ -2,7 +2,7 @@
 inlineFootnotes places each one where the narrator reads it. Numbered endnote markers stripped; short pages blanked;
 numbers ZWSP-broken (Storyteller vote smearing).
 Usage: footnotes_inline.py in.epub out.epub"""
-import zipfile, re, sys, os, html as H
+import zipfile, re, sys, os
 src, dst = sys.argv[1], sys.argv[2]
 z = zipfile.ZipFile(src); names = z.namelist(); files = [n for n in names if "split_" in n and n.endswith(".html")]
 doc = {n: z.read(n).decode("utf8", "ignore") for n in files}

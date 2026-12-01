@@ -6,7 +6,7 @@ aligner report chapters "not-found": endnote/footnote markers glued to sentence 
 unnarrated figures, and sentences of thousands of characters (split=True turns ", " into ". " every ~220 chars once a
 paragraph passes 600). Diagnose first with the per-book .storyteller/report.json (audit.py, findboundaries.py).
 Edit the `jobs` dict (the entries below are examples), then run it where the assets live. Always check visible-char loss stays ~1% or less."""
-import zipfile, re, glob, os, statistics
+import zipfile, re, glob, os
 os.chdir(os.environ.get("STORYTELLER_ASSETS", "assets")); OUT = os.path.abspath(os.environ.get("OUT_DIR", "alignment-editions")); os.makedirs(OUT, exist_ok=True)
 def split_long(html, soft=220, trigger=600):
     """Inside each <p>, once a paragraph's visible text exceeds `trigger`, turn ', ' / '; ' / ' – ' into sentence ends every ~soft chars."""

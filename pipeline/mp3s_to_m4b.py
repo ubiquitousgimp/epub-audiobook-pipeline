@@ -3,7 +3,7 @@
 Order = ID3 track number, else filename. Chapter titles = ID3 title, else filename. Tags and cover
 come from the files (or --cover / --title / --author overrides).  AAC 96k, Apple m4af brand.
 Usage: mp3s_to_m4b.py <folder> <out.m4b> [--cover img] [--title T] [--author A] [--bitrate 96k] [--year Y]"""
-import argparse, json, re, subprocess, sys, tempfile
+import argparse, json, re, subprocess, tempfile
 from pathlib import Path
 
 def probe(p):
