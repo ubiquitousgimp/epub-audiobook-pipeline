@@ -24,7 +24,7 @@ for u in book.units:
 out = {"book": book.id, "title": book.cfg["title"], "author": book.cfg["author"], "schema": 1,
  "note": "speaker 'narrator' includes the first-person narrator's own lines; section_break = ornament/numbered-section pause",
  "units": [{"unit": u, "number": json.load(open(book.text / f"{u}.json"))["number"], "title": json.load(open(book.text / f"{u}.json"))["title"]} for u in book.units],
- "cast": {s: dict(cast.get("cast_info", {}).get(s, {}), lines=n, kokoro_voice=cast.get("voices", {}).get(s, {}).get("voice")) for s, n in sorted(counts.items(), key=lambda x: -x[1])},
+ "cast": {s: dict(book.cast_kokoro.get("cast_info", {}).get(s, {}), lines=n, kokoro_voice=cast.get("voices", {}).get(s, {}).get("voice")) for s, n in sorted(counts.items(), key=lambda x: -x[1])},
  "narrator_kokoro_voice": cast.get("narrator", {}).get("voice"),
  "lexicon_ipa": {k: v for k, v in lex.items() if not k.startswith("_")},
  "pauses_s": {"within_span": build.P_WITHIN, "same_voice": build.P_SAME, "voice_change": build.P_CHANGE, "paragraph": build.P_PARA, "section_break": build.P_BREAK, "chapter_title": build.P_TITLE},
