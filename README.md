@@ -10,6 +10,9 @@ book's endnotes to an audiobook that skipped them (see [docs/ENDNOTES.md](docs/E
 
 **This repo contains no book text and no audio.** Use it on books you own.
 
+**New here?** Read the [walkthrough](docs/WALKTHROUGH.md): every step in order, which ones a script does and which need
+you or an AI agent, and why the pipeline is built the way it is.
+
 ## What it does
 
 - **Reads the EPUB properly.** You give each book a small config file, `book.json`, saying which spine files are chapters, how
