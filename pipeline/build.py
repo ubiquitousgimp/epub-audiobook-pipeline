@@ -25,6 +25,7 @@ P_WITHIN, P_SAME, P_CHANGE, P_PARA, P_BREAK, P_NUM, P_TITLE, P_END = 0.25, 0.30,
 MAX_CHUNK, HARD_MAX = 320, 420
 CHUNK_SIZES = {"kokoro": (320, 420), "elevenlabs": (1400, 1800)}   # v4 takes 5k chars; long chunks = fewer seams in long sentences (book.json "chunk": [soft, hard] overrides)
 PAID = {"elevenlabs"}                       # backends that cost money: preflight and the cost estimate apply to every voice routed to them
+IPA_LINKS = {"kokoro"}                      # backends that read lexicon.json as inline [word](/ipa/) links (the others set ipa_links = False)
 TAGGED = {"elevenlabs", "qwen3tts"}         # backends that use the per-line delivery tags ([whispers]: v4 audio tag / Qwen3-TTS instruct)
 CREDITS_PER_CHAR = {"elevenlabs": 0.44}     # measured 2026-10-13 at the eleven_v4 list rate (0.12 during the launch discount that ended Oct 12)
 # af_nicole is Kokoro's whisper/ASMR voice: never put it in a pool (2026-10-06)
@@ -230,7 +231,8 @@ def plan_unit(book, unit):
                 add(piece, v, pause)
     if chunks: chunks[-1]["pause"] = P_END
     for i, c in enumerate(chunks):
-        c["i"] = i; c["id"] = c.pop("fixed_id", None) or hashlib.sha1(f"{c['text']}|{c['voice']}|{c['speed']}".encode()).hexdigest()[:12]   # content-addressed: inserting/removing a chunk never invalidates the others
+        said = book.apply_lexicon(c["text"]) if c["backend"] in IPA_LINKS else c["text"]     # hash what the model is given: a lexicon edit then re-renders the chunks that contain the word, and no others
+        c["i"] = i; c["id"] = c.pop("fixed_id", None) or hashlib.sha1(f"{said}|{c['voice']}|{c['speed']}".encode()).hexdigest()[:12]   # content-addressed: inserting/removing a chunk never invalidates the others
         if c.get("clip"):                # materialise the recording as this chunk's wav: mono, backend rate, speech loudness, so synth skips it
             dst = chunk_wav(book, unit, c); dst.parent.mkdir(parents=True, exist_ok=True)
             if not dst.exists():
