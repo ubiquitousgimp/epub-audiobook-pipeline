@@ -3,12 +3,16 @@
 Turn a DRM-free EPUB into a multi-voice audiobook (`.m4b` with chapters) on your own Mac, and make it align cleanly as a
 [Storyteller](https://storyteller-platform.dev/) read-along.
 
-It was built to make audiobooks of small-press books that will never get a commercial recording, and it has been used on
-about twenty of them: novels, translated fiction, history and philosophy. It also contains a toolkit for getting stubborn
+It was built for personal listening, to make audiobooks of small-press books that will never get a commercial recording,
+and it has been used on about twenty of them: novels, translated fiction, history and philosophy. It also contains a toolkit for getting stubborn
 books to align in Storyteller (see [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md)), and a way to add a
 book's endnotes to an audiobook that skipped them (see [docs/ENDNOTES.md](docs/ENDNOTES.md)).
 
-**This repo contains no book text and no audio.** Use it on books you own.
+**For personal use.** This is for making a private listening copy of a book you own, much like having your computer read
+it aloud to you. The repo contains no book text and no audio, and nothing in it removes DRM. An audiobook made with it is
+not yours to share, upload or sell unless you hold the rights to the book. Copyright law differs between countries, and
+TTS providers set their own terms for the audio they generate. Following both is up to you, and nothing here is legal
+advice.
 
 **New here?** Read the [walkthrough](docs/WALKTHROUGH.md): every step in order, which ones a script does and which need
 you or an AI agent, and why the pipeline is built the way it is.

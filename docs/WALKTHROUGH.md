@@ -6,7 +6,11 @@ explains the decisions behind the design. The [README](../README.md) is the shor
 ## What this project is, honestly
 
 It is a toolkit, not an app. It was built by one reader working with an AI coding agent (Claude Code) over about twenty
-books, to make audiobooks of small-press titles that will never get a commercial recording.
+books, for personal listening: private audiobooks of small-press titles that will never get a commercial recording.
+
+**It is for personal use.** Make a listening copy of a book you own, for yourself. Do not share, upload or sell what you
+make unless you hold the rights to the book. The same goes for the read-along and endnote tools. The
+[README](../README.md) has the full note.
 
 The scripts do everything mechanical. **No script here understands a book.** Anything that needs reading comprehension or
 taste is done by you or by an AI agent that can read and write files:
@@ -30,7 +34,7 @@ So there are three ways in:
 - **A paid or expressive voice** adds a few required steps so money is never spent on a half-prepared book (Part 3).
 
 You need macOS on Apple Silicon for the local voices, Python 3.11 or 3.12, `ffmpeg`, and to be comfortable in a terminal.
-Use it on books you own, without DRM.
+Use it on books you own, without DRM. Nothing here removes DRM.
 
 ---
 
@@ -307,4 +311,5 @@ also labels every `.m4b` as protected, so to play one in QuickTime, rename a cop
 5. Check label collisions and spelling across chapters, then run `build.py cast`.
 6. Stop and let the person choose the narrator and main voices from `audition.py` output. Do not choose for them.
 7. Before any paid render: run `preflight` and `plan`, tell the person the cost, and wait for a yes.
-8. Never commit anything under `books/`. It holds copyrighted text and audio.
+8. Never commit, upload or share anything under `books/`, or any audiobook built from it. It is copyrighted text and
+   audio, made for the person's own use.

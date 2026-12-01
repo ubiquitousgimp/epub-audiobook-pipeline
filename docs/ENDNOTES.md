@@ -1,7 +1,7 @@
 # Adding a book's endnotes to an existing audiobook
 
-Many commercial audiobooks skip the endnotes. This splices them in, each read right after the sentence it belongs to, and
-builds a matching read-along EPUB. Scripts are in `pipeline/augment/`.
+Many commercial audiobooks skip the endnotes. This splices them into your own copy, for your own listening, each read
+right after the sentence it belongs to, and builds a matching read-along EPUB. Scripts are in `pipeline/augment/`.
 
 Rules used: every note is read right after the sentence it belongs to. News/web sources and papers: authors + title
 (3+ authors = first author et al.); asides: the prose in full; bare URLs with no title: skipped. Notes voice: Kokoro af_heart.
@@ -17,7 +17,7 @@ Rules used: every note is read right after the sentence it belongs to. News/web 
    (narrator active RMS) with 0.35 s / 0.45 s pads; chapters shifted by inserted time; muxed with cover + tags.
 6. `notes_epub.py` adds `<a epub:type="noteref">` at each sentence end + same-file `<aside epub:type="footnote">`
    whose text is EXACTLY the spoken text (Storyteller inlines it for alignment; readers show it as a pop-up).
-7. Spot-check random insertions with whisper; publish the m4b and the EPUB side by side.
+7. Spot-check random insertions with whisper; put the m4b and the EPUB side by side in your own library.
 
 Steps 2 and 3 and the final mux in step 5 depend on the book and have no script here. The scripts share one work folder:
 `locate.py` reads `notes.json` (a list of notes, each with `chap`, the chapter heading, and `lead`, the lead phrase) and

@@ -49,7 +49,7 @@ re-transcription altogether.
 3. `tcheck.py <epub> <transcripts>` shows whether each chapter's start and end anchors appear in the transcript, and how well
    its body matches.
 4. `findboundaries.py <epub> <transcripts>` shows whether Storyteller's vote would accept each chapter.
-5. Fix the EPUB, run steps 3–4 again until every chapter passes, then **upload the result under a new file name**, attach it and
+5. Fix the EPUB, run steps 3–4 again until every chapter passes, then **upload the result to your Storyteller server under a new file name**, attach it and
    re-create the read-along.
 
 `report.json` also gives each chapter's `transcriptionOffset` and `transcriptionContext`. That's how you spot a chapter placed
