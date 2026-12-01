@@ -434,8 +434,10 @@ def build_cast(book):
     for s, n in cast["line_counts"].items():
         if s in NARRATOR_KEYS or s in cast["voices"]: continue
         g = info.get(s, {}).get("gender", "?"); g = g if g in ("m", "f") else "m"
-        free = [v for v in cast["pools"][g] if v not in used] or cast["pools"][g]
-        v = free[idx[g] % len(free)]; idx[g] += 1; used.add(v)
+        pool = cast["pools"][g]; free = [v for v in pool if v not in used]
+        if free: v = free[0]                                # pools are in order of preference: take the best voice nobody has yet
+        else: v = pool[idx[g] % len(pool)]; idx[g] += 1     # more speakers than voices: go round the pool again
+        used.add(v)
         cast["voices"][s] = {"voice": v, "speed": 1.0, "auto": True}
     cast["voices"].setdefault("unknown", {"voice": cast["narrator"]["voice"], "speed": 1.0})   # speakers with no voice of their own read in the narrator's
     jsave(book.dir / "cast.json", cast)
