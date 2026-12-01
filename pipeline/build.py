@@ -99,12 +99,15 @@ def year_words(y):
     return f"{numword(c).lower()} {numword(r).lower()}"
 def full_year(yy): return yy + (2000 if yy < 40 else 1900)               # 09/22/14 -> 2014, 01/11/76 -> 1976; a fixed pivot (not today's date) keeps chunk ids stable
 
-def speech_normalize(t):
+_D, _M = r"(0?[1-9]|[12]\d|3[01])", r"(0?[1-9]|1[0-2])"
+def speech_normalize(t, dmy=False):
     t = t.replace("&", " and ").replace(" ", " ")
     t = re.sub(r"\bSra\b\.?", "Señora", t); t = re.sub(r"\bSr\b\.?", "Señor", t); t = re.sub(r"\bSrta\b\.?", "Señorita", t)
     t = re.sub(r"^[—–\-•·▪]+\s*", "", t)                   # epigraph attributions start with an em dash; bullets
-    t = re.sub(r"\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(\d{2}|\d{4})\b",
-               lambda m: f"{MONTHS[int(m.group(1))]} {ordinal(int(m.group(2)))}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else full_year(int(m.group(3))))}", t)   # 09/22/14, 04/03/2015 diary dates
+    def date(m):          # 09/22/14, 04/03/2015 diary dates; with book.json "date_order": "dmy" the day comes first (2/5/92 = May 2nd)
+        mo, d = (int(m.group(2)), int(m.group(1))) if dmy else (int(m.group(1)), int(m.group(2)))
+        return f"{MONTHS[mo]} {ordinal(d)}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else full_year(int(m.group(3))))}"
+    t = re.sub(rf"\b{_D}/{_M}/(\d{{2}}|\d{{4}})\b" if dmy else rf"\b{_M}/{_D}/(\d{{2}}|\d{{4}})\b", date, t)
     t = re.sub(r"(\. ){2,}\.", "…", t)                       # ". . . ." spaced ellipsis -> …
     return re.sub(r"\s+", " ", t).strip()
 
@@ -193,7 +196,7 @@ def plan_unit(book, unit):
         for k, v in say.items(): text = text.replace(k, v)
         if book.cfg.get("bracket_glosses") == "parens":     # editorial [gloss] / [attribution] -> (…): misaki turns bare brackets into unknown tokens; a/b -> "a or b"
             text = re.sub(r"\[([^\]]+)\](?!\(/)", lambda m: "(" + re.sub(r"(?<=\w)/(?=\w)", " or ", m.group(1)) + ")", text)
-        text = speech_normalize(text)
+        text = speech_normalize(text, book.cfg.get("date_order") == "dmy")
         if not re.search(r"\w", text): return      # nothing pronounceable (a lone '.' or dash) - never send to TTS
         chunks.append({"text": text, "voice": voice["voice"], "speed": voice.get("speed", 1.0), "pause": pause, "speaker": voice.get("_name", ""), "backend": voice["backend"]})
     if unit == book.units[0]:
