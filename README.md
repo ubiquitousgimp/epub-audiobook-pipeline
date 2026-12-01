@@ -21,6 +21,7 @@ book's endnotes to an audiobook that skipped them (see [docs/ENDNOTES.md](docs/E
   invented. `build.py cast` assigns voices by gender, and you hand-pick the main characters. `audition.py` renders one line in
   every candidate Kokoro voice so you can choose by ear (run `export_script.py` first: `audition.py` reads the master script it writes).
 - **Pronunciation.** Per-book `lexicon.json`: word → IPA, passed inline to Kokoro's phonemizer (misaki) as `[Word](/ipa/)`.
+  Changing an entry re-renders only the chunks that contain that word.
 - **Text cleanup for speech.** Dates, spaced ellipses, `&`, epigraph dashes and Spanish honorifics (misaki reads "Sr" as
   "ess-ar"); sentence splitting that breaks overlong sentences at `; : ,` or dashes nearest the middle.
 - **Audio that sounds finished.** Silence trimmed at −50 dB with 50 ms kept at each edge, 8 ms fades so joins never click,
@@ -56,8 +57,8 @@ A paid backend gets the full treatment or nothing. `build.py` runs a preflight c
 refuses to render with a paid backend unless:
 
 - `book.json` sets `dialogue`, so quotes are split out;
-- every unit with quotes has `scripts/<unit>.json` with a speaker for every quote and a `tags` key (the delivery-tag pass,
-  `pipeline/tag_prompt.md`);
+- every unit with quotes has `scripts/<unit>.json` with a speaker for every quote, and the delivery-tag pass has been run
+  (`pipeline/tag_prompt.md` writes `scripts/<unit>.tags.json`; a `tags` key inside `scripts/<unit>.json` overrides it);
 - `cast.json` has a `backends.<name>` section with a `narrator`, and a voice for every speaker with three or more lines (or
   a reason under `narrator_reads` for leaving one to the narrator);
 - `backends.<name>.audition.approved` records the narrator you picked after listening to candidates.
@@ -85,7 +86,8 @@ The finished book lands in `books/my-book/<Title>.m4b`. `books/` is ignored by g
 `id` and `href`), set `dialogue` to the book's quote marks (or `null` for a single-voice book), and say how headings
 (`heading.tags`, `number_class`) and section breaks (`section.break_classes`) are marked. `examples/book.json` is a filled-in
 example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_regex`, `table_cells` and per-unit `split`,
-`prepend`/`append` and `spoken_before` for unusual books.
+`prepend`/`append` and `spoken_before` for unusual books. Numeric dates are read month first (`09/22/14` is September 22nd,
+2014); set `"date_order": "dmy"` for a book that writes the day first (`2/5/92` is then May 2nd, 1992).
 
 Optional settings (environment variables):
 - `AUDIOBOOK_CACHE`: chunk cache folder (default `~/AudiobookCache`)
