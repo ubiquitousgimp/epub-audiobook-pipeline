@@ -93,14 +93,18 @@ def ordinal(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd',
 def year_words(y):
     """2014 -> 'twenty fourteen': LLM-style TTS misreads bare 4-digit years ('21-4', '10,015' heard in a test build)."""
     if 2000 <= y <= 2009: return "two thousand" + ("" if y == 2000 else " " + numword(y - 2000).lower())
-    return f"{numword(y // 100).lower()} {numword(y % 100).lower()}"
+    c, r = divmod(y, 100)
+    if r == 0: return f"{numword(c).lower()} hundred"                     # 1900
+    if r < 10: return f"{numword(c).lower()} oh {numword(r).lower()}"      # 1905 -> "nineteen oh five"
+    return f"{numword(c).lower()} {numword(r).lower()}"
+def full_year(yy): return yy + (2000 if yy < 40 else 1900)               # 09/22/14 -> 2014, 01/11/76 -> 1976; a fixed pivot (not today's date) keeps chunk ids stable
 
 def speech_normalize(t):
     t = t.replace("&", " and ").replace(" ", " ")
     t = re.sub(r"\bSra\b\.?", "Señora", t); t = re.sub(r"\bSr\b\.?", "Señor", t); t = re.sub(r"\bSrta\b\.?", "Señorita", t)
     t = re.sub(r"^[—–\-•·▪]+\s*", "", t)                   # epigraph attributions start with an em dash; bullets
     t = re.sub(r"\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(\d{2}|\d{4})\b",
-               lambda m: f"{MONTHS[int(m.group(1))]} {ordinal(int(m.group(2)))}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else 2000 + int(m.group(3)))}", t)   # 09/22/14, 04/03/2015 diary dates
+               lambda m: f"{MONTHS[int(m.group(1))]} {ordinal(int(m.group(2)))}, {year_words(int(m.group(3)) if len(m.group(3)) == 4 else full_year(int(m.group(3))))}", t)   # 09/22/14, 04/03/2015 diary dates
     t = re.sub(r"(\. ){2,}\.", "…", t)                       # ". . . ." spaced ellipsis -> …
     return re.sub(r"\s+", " ", t).strip()
 
