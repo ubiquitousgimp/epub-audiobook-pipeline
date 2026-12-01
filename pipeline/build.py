@@ -247,12 +247,12 @@ def chunk_wav(book, unit, c): return book.cache_dir(c.get("backend", book.backen
 
 def cost_summary(book, units):
     """What a synth of these units would render per backend, and what the paid ones would cost (uncached chunks only)."""
-    tot = {}
+    tot = {}; seen = set()
     for u in units:
         for c in jload(book.out / u / "plan.json")["chunks"]:
-            b = c.get("backend", book.backend_name); t = tot.setdefault(b, [0, 0, 0])
+            b = c.get("backend", book.backend_name); t = tot.setdefault(b, [0, 0, 0]); p = chunk_wav(book, u, c)
             t[0] += 1; t[1] += len(c["text"])
-            if not valid_wav(chunk_wav(book, u, c)): t[2] += len(c["text"])
+            if p not in seen and not valid_wav(p): t[2] += len(c["text"]); seen.add(p)     # a repeated line is rendered (and billed) once per unit
     for b, (n, chars, todo) in sorted(tot.items()):
         cost = f", ~{int(todo * CREDITS_PER_CHAR[b]):,} credits to render" if b in CREDITS_PER_CHAR else ""
         log.info(f"plan: {b}: {n} chunks, {chars:,} chars, {todo:,} chars not yet rendered{cost}")
