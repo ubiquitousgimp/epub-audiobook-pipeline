@@ -124,7 +124,7 @@ def heading_of(zf, href, cfg):
 
 def roman(s):
     if s.isdigit(): return int(s)
-    v = {"I": 1, "V": 5, "X": 10, "L": 50}; t = 0
+    v = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}; t = 0
     for i, c in enumerate(s): t += -v[c] if i + 1 < len(s) and v[c] < v[s[i + 1]] else v[c]
     return t
 
@@ -235,7 +235,7 @@ if __name__ == "__main__":
         for u in cfg["units"]:
             docs = list(split_file_units(zf, u, cfg)) if u.get("split") else [extract_unit(zf, u, cfg)]
             for doc in docs:
-                expanded.append({"id": doc["unit"], "title": doc.get("chapter_label", doc["title"])})
+                expanded.append({"id": doc["unit"], "title": doc.get("chapter_label") or doc["title"]})
                 if only and doc["unit"] not in only: continue
                 (book / "text" / f"{doc['unit']}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
                 txt, nq = write_attrib(doc)
