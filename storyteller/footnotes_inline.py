@@ -47,7 +47,8 @@ for n in files:
     doc[n] = h
 stats["orphan footnotes dropped"] = len(foot) - len(moved)
 TAG = re.compile(r"(<[^>]+>)")
-def zwsp(t): return re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "​" + m.group(2), t)
+ENT = re.compile(r"(&#?\w+;)")      # never touch character references: "&#160;" split in two is no longer valid XHTML
+def zwsp(t): return "".join(p if ENT.fullmatch(p) else re.sub(r"(?<![\d.,])(\d)(\d[\d,.]*\d|\d)", lambda m: m.group(1) + "\u200b" + m.group(2), p) for p in ENT.split(t))
 zout = zipfile.ZipFile(dst, "w")
 for it in z.infolist():
     data = z.read(it.filename)
