@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """PDF (text layer, academic/trade layout) -> clean EPUB 3 for Storyteller and the audiobook pipeline.
-Built for the Wiley "X and Philosophy" layout (2026-10-22) but driven by regexes you can adjust at the top:
-strips the per-page watermark, running heads/feet and first-page copyright lines, parses the table of contents
+Built for one publisher's essay-collection layout, and driven by regexes you can adjust at the top:
+strips the per-page download watermark, running heads/feet and first-page copyright lines, parses the table of contents
 for parts/chapters/authors, re-flows lines into paragraphs (dictionary-checked de-hyphenation), keeps subheads
-and epigraphs, drops endnotes, footnote markers and the index.   Usage: pdf2epub.py <pdf> <out.epub> [--keep-notes]
+and epigraphs, drops endnotes, footnote markers and the index.
+Usage: pdf2epub.py <pdf> <out.epub> --title T --author A [--subtitle S] [--year Y] [--toc-pages 6-9] [--body-start 15] [--intro-page 16]
+The three page options are PDF page numbers; their defaults suit the book this was written for, so check them against yours.
 Needs poppler (pdftotext, pdftoppm)."""
-import re, sys, subprocess, zipfile, html, uuid
+import argparse, re, subprocess, zipfile, html, uuid
 from pathlib import Path
 
-WATERMARK = re.compile(r"Downloaded from https://onlinelibrary\.wiley\.com")
+WATERMARK = re.compile(r"Downloaded from https?://")
 RUNHEAD = re.compile(r"^\s*(\d{1,3}|[ivxl]{1,6})\s{2,}\S|^\s*\S.*\s{2,}(\d{1,3}|[ivxl]{1,6})\s*$|^\s*(\d{1,3}|[ivxl]{1,6})\s*$")
-FIRSTPAGE_FOOT = re.compile(r"^(The Last of Us and Philosophy: Look for the Light, First Edition\.|Edited by .*\.|© \d{4} John Wiley & Sons.*)$")
+FIRSTPAGE_FOOT = re.compile(r"^(.{3,120}, \w+ Edition\.|Edited by .*\.|© \d{4} .*)$")   # "<Title>: <Subtitle>, First Edition." / editor / copyright line under each chapter opening
 NOTES = re.compile(r"^\s*Notes\s*$")
 TOC_PART = re.compile(r"^\s*Part\s+([IVX]+)\s+(.+?)\s{2,}(\d+)\s*$")
 TOC_CH = re.compile(r"^\s*(\d{1,2})\s+(.+?)(?:\s{2,}(\d+))?\s*$")
@@ -24,7 +26,7 @@ def page_lines(page):
     while out and not out[-1].strip(): out.pop()
     # running head / foot: first or last non-empty line that is a page number with or without a title
     for idx in (0, -1):
-        if out and (RUNHEAD.match(out[idx]) or (idx == 0 and re.fullmatch(r"[A-Z0-9’'?,:;.\- ]{8,}", out[idx].strip()) and len(out[idx].split()) >= 3)): out.pop(idx)   # "24  Dylan Skurka", "WHY ARE HUMANS ...  109"
+        if out and (RUNHEAD.match(out[idx]) or (idx == 0 and re.fullmatch(r"[A-Z0-9’'?,:;.\- ]{8,}", out[idx].strip()) and len(out[idx].split()) >= 3)): out.pop(idx)   # "24  Author Name", "CHAPTER TITLE IN CAPITALS  109"
     out = [l for l in out if not FIRSTPAGE_FOOT.match(l.strip())]
     return out
 
@@ -106,14 +108,14 @@ def build_epub(meta, sections, cover_jpg, out):
     def doc(title, body): return f'<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><meta charset="utf-8"/><title>{x(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>{body}</body></html>'
     files, spine, nav = {}, [], []
     files["OEBPS/style.css"] = css
-    files["OEBPS/title.xhtml"] = doc(meta["title"], f'<h1 class="book-title">{x(meta["title"])}</h1><p class="subtitle">{x(meta["subtitle"])}</p><p class="editor">Edited by {x(meta["author"])}</p>')
+    files["OEBPS/title.xhtml"] = doc(meta["title"], f'<h1 class="book-title">{x(meta["title"])}</h1><p class="subtitle">{x(meta["subtitle"])}</p><p class="editor">{x(meta["author"])}</p>')
     spine.append("title")
     for i, s in enumerate(sections):
         fid = f"s{i:02d}"
         if s["kind"] == "part":
             body = f'<h1 class="part"><span class="part-number">Part {x(s["number"])}</span><br/>{x(s["title"])}</h1>'
         else:
-            body = (f'<h1 class="chapter-title">' + (f'<span class="chapter-number">{x(s["number"])}</span> ' if s["number"] else "") + f'{x(s["title"])}</h1>'
+            body = ('<h1 class="chapter-title">' + (f'<span class="chapter-number">{x(s["number"])}</span> ' if s["number"] else "") + f'{x(s["title"])}</h1>'
                     + (f'<p class="author">{x(s["author"])}</p>' if s["author"] else ""))
             for k, t in s["paras"]:
                 body += {"h2": f'<h2 class="subhead">{x(t)}</h2>', "epigraph": f'<p class="epigraph">{x(t)}</p>'}.get(k, f"<p>{x(t)}</p>")
@@ -124,7 +126,7 @@ def build_epub(meta, sections, cover_jpg, out):
     files["OEBPS/nav.xhtml"] = doc("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>' + "".join(f'<li><a href="{f}.xhtml">{x(t)}</a></li>' for f, t in nav) + "</ol></nav>")
     files["OEBPS/toc.ncx"] = f'<?xml version="1.0" encoding="utf-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="{uid}"/></head><docTitle><text>{x(meta["title"])}</text></docTitle><navMap>' + "".join(f'<navPoint id="n{i}" playOrder="{i+1}"><navLabel><text>{x(t)}</text></navLabel><content src="{f}.xhtml"/></navPoint>' for i, (f, t) in enumerate(nav)) + "</navMap></ncx>"
     files["OEBPS/content.opf"] = (f'<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-        f'<dc:identifier id="uid">urn:uuid:{uid}</dc:identifier><dc:title>{x(meta["title"])}: {x(meta["subtitle"])}</dc:title><dc:creator>{x(meta["author"])}</dc:creator><dc:language>en</dc:language><dc:date>{meta["year"]}</dc:date><meta property="dcterms:modified">2026-10-22T00:00:00Z</meta><meta name="cover" content="cover-image"/></metadata>'
+        f'<dc:identifier id="uid">urn:uuid:{uid}</dc:identifier><dc:title>{x(meta["title"] + (": " + meta["subtitle"] if meta["subtitle"] else ""))}</dc:title><dc:creator>{x(meta["author"])}</dc:creator><dc:language>en</dc:language>{"<dc:date>" + x(meta["year"]) + "</dc:date>" if meta["year"] else ""}<meta property="dcterms:modified">2026-10-22T00:00:00Z</meta><meta name="cover" content="cover-image"/></metadata>'
         f'<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>{manifest}</manifest>'
         f'<spine toc="ncx">' + "".join(f'<itemref idref="{i}"/>' for i in spine) + "</spine></package>")
     with zipfile.ZipFile(out, "w") as z:
@@ -134,10 +136,18 @@ def build_epub(meta, sections, cover_jpg, out):
         z.write(cover_jpg, "OEBPS/cover.jpg")
 
 def main():
-    pdf, out = Path(sys.argv[1]), Path(sys.argv[2])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("pdf"); ap.add_argument("out"); ap.add_argument("--title", required=True); ap.add_argument("--author", required=True)
+    ap.add_argument("--subtitle", default=""); ap.add_argument("--year", default="")
+    ap.add_argument("--toc-pages", default="6-9", help="PDF pages holding the table of contents, first-last")
+    ap.add_argument("--body-start", type=int, default=15, help="PDF page to start looking for the first part/chapter after")
+    ap.add_argument("--intro-page", type=int, default=16, help="PDF page where the introduction starts")
+    a = ap.parse_args(); pdf, out = Path(a.pdf), Path(a.out)
+    meta = {"title": a.title, "subtitle": a.subtitle, "author": a.author, "year": a.year}
+    toc_first, toc_last = (int(n) for n in a.toc_pages.split("-"))
     txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
     pages = txt.split("\x0c")
-    toc = parse_toc(pages, 6, 9)
+    toc = parse_toc(pages, toc_first, toc_last)
     # printed arabic page N -> pdf index: find the page whose cleaned last/first line is the bare number for chapter 1
     first_ch = next(e for e in toc if e[0] == "chapter")
     offset = None
@@ -159,7 +169,7 @@ def main():
                 key = re.sub(r"[“”\"]", "", e[2].replace("\u00ad", "")).split(":")[0][:15].lower()
                 if key in top.lower() and (not e[3] or e[3].split()[-1].rstrip(".") in top): return i
         print(f"  !! could not find start page for {e[2][:40]} after {after}"); return after + 1
-    starts, prev = [], 15
+    starts, prev = [], a.body_start
     for e in body:
         prev = locate(e, prev); starts.append(prev)
     sections = []
@@ -175,17 +185,15 @@ def main():
     # introduction (front matter, roman pages): from its page to the first Part page
     intro = next((e for e in toc if e[0] == "front"), None)
     if intro:
-        rom = {"xv": 16}  # pdf page of roman xv seen in this file; generic: roman offset 1
-        rstart = 16; rend = starts[0]          # introduction runs up to the Part I page
+        rstart = a.intro_page; rend = starts[0]          # introduction runs up to the Part I page
         lines = []
         for p in pages[rstart - 1:rend - 1]: lines += page_lines(p)
         paras = flow(lines, intro[2], "")
         key = re.sub(r"[^a-z]", "", intro[2].lower()); paras = [(k, t) for k, t in paras if re.sub(r"[^a-z]", "", t.lower()) != key]
-        sections.insert(0, {"kind": "chapter", "number": "", "title": intro[2].replace("­", ""), "author": "Charles Joshua Horn", "paras": paras})
+        sections.insert(0, {"kind": "chapter", "number": "", "title": intro[2].replace("­", ""), "author": meta["author"], "paras": paras})
         print(f"  intro pdf {rstart}-{rend-1}: {len(paras)} paras")
     cover = out.with_suffix(".cover")
     subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-jpeg", "-r", "120", "-singlefile", str(pdf), str(cover)], check=True)
-    meta = {"title": "The Last of Us and Philosophy", "subtitle": "Look for the Light", "author": "Charles Joshua Horn", "year": "2025"}
     build_epub(meta, sections, str(cover) + ".jpg", out); Path(str(cover) + ".jpg").unlink()
     print("wrote", out, out.stat().st_size // 1024, "KB")
 if __name__ == "__main__": main()
