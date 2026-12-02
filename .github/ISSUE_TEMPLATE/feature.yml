@@ -1,0 +1,34 @@
+name: Feature request
+description: Something you would like the pipeline or the Storyteller tools to do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation that made you want this. A kind of book, a model, a step that is slow or manual.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. A rough idea is fine.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Extracting the EPUB
+        - Speakers and casting
+        - Building the audio
+        - A new TTS backend or model
+        - Endnotes
+        - Storyteller alignment tools
+        - Documentation
+        - Other
+  - type: markdown
+    attributes:
+      value: |
+        This project is for making private listening copies of books you own. Requests to remove DRM,
+        or to download or share books or audio, are out of scope.

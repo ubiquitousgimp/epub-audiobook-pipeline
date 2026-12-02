@@ -1,0 +1,58 @@
+name: Something went wrong
+description: A script failed, or the audio or read-along came out wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Please do not attach or paste book text, EPUB files or audio from a
+        copyrighted book. A short description of the passage (for example "a line of dialogue ending in
+        an abbreviation") is enough, or reproduce it with a public-domain book.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Extracting the EPUB (extract.py, coverage.py, book.json)
+        - Speakers and casting (attribution, cast, audition)
+        - Building the audio (build.py, backends)
+        - Endnotes (pipeline/augment)
+        - Storyteller alignment tools (storyteller/)
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: TTS backend
+      options:
+        - kokoro
+        - qwen3tts
+        - elevenlabs
+        - Not relevant
+    validations:
+      required: true
+  - type: input
+    id: book
+    attributes:
+      label: Kind of book
+      description: For example "novel with heavy dialogue", "history with 900 endnotes", "essay collection from a PDF". No need to name it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and the error or the relevant lines of build.log. Remove any API keys, names and home-folder paths first.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Machine
+      description: Mac model and chip, macOS version, Python version
+      placeholder: M2 MacBook Air, macOS 15.2, Python 3.12

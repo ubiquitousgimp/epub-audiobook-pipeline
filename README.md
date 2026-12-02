@@ -124,6 +124,12 @@ so expect to adjust its patterns).
 
 The *why* behind each one is in [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md).
 
+## Feedback
+
+Found a bug, or want something added? [Open an issue](https://github.com/ubiquitousgimp/epub-audiobook-pipeline/issues/new/choose).
+There is a form for bug reports and one for feature requests. Say what kind of book it was and which backend you used,
+and please do not attach book text or audio from a copyrighted book.
+
 ## Credits
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and its [misaki](https://github.com/hexgrad/misaki) phonemizer
