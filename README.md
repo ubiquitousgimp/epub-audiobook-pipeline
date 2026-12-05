@@ -100,6 +100,13 @@ example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_re
 `prepend`/`append` and `spoken_before` for unusual books. Numeric dates are read month first (`09/22/14` is September 22nd,
 2014); set `"date_order": "dmy"` for a book that writes the day first (`2/5/92` is then May 2nd, 1992).
 
+**Terms in quotation marks.** Anything inside the book's quote marks is treated as a line of speech and rendered as a clip
+of its own, with a short pause before and after. That is right for dialogue and wrong for an author who puts single words
+and terms in quotation marks mid-sentence: the term comes out as a small stutter, on every backend. `build.py plan` warns
+when it finds quotes of one to three words that the narrator reads. If they are terms rather than speech, set
+`"fold_short_quotes": 3` in `book.json` (the number is the longest quote, in words, to fold back into its sentence) and
+plan again. It is off by default, and turning it on re-renders the chunks around each folded quote.
+
 Optional settings (environment variables):
 - `AUDIOBOOK_CACHE`: chunk cache folder (default `~/AudiobookCache`)
 - `NTFY_URL`, or `HA_URL` + `HA_TOKEN` + `HA_NOTIFY`: phone notification when a build finishes

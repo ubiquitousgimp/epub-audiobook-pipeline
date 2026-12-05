@@ -171,6 +171,43 @@ def merge_bare_punct(spans):
         else: out.append([k, t])
     return out
 
+def fold_short_quotes(spans, qn, speakers, book):
+    """spans -> ([kind, text, quote_no], last quote_no). With book.json "fold_short_quotes": N, a quote of N words or fewer
+    that the narrator reads anyway (a term in quotation marks, not a line of speech) goes back into the narration around
+    it, quote marks and all. Otherwise it is rendered as a clip of its own with a pause either side, mid-sentence, which
+    every backend voices as a stutter. Quote numbers still count the folded ones, so scripts stay aligned.
+    Off by default: turning it on changes the text of the chunks around each folded quote, so they re-render. While it is
+    off, quotes of 1-3 words are counted and `plan` says so (short_quote_hint)."""
+    n = int(os.environ.get("AUDIOBOOK_FOLD_SHORT_QUOTES", book.cfg.get("fold_short_quotes", 0))); dq = book.cfg.get("dialogue") or {}
+    seen = book.__dict__.setdefault("short_quotes", {"quotes": 0, "short": 0, "examples": []})
+    out = []; glue = False
+    for k, t in spans:
+        q = None; folded = False
+        if k == "d":
+            qn += 1; q = qn; spk = speakers.get(str(qn), "unknown" if speakers else "-"); seen["quotes"] += 1
+            words = len(re.findall(r"\w+", t)); term = spk in NARRATOR_KEYS and not re.search(r"[.!?…][’”'\"]?$", t.strip())
+            if term and words <= (n or 3) and not n:
+                seen["short"] += 1
+                if len(seen["examples"]) < 3 and t.strip() not in seen["examples"]: seen["examples"].append(t.strip())
+            if n and term and words <= n:
+                k, q, folded = "n", None, True; t = f"{dq.get('open', '“')}{t.strip()}{dq.get('close', '”')}"
+        if k == "n" and out and out[-1][0] == "n" and (folded or glue):
+            a, b = out[-1][1].rstrip(), t.lstrip()
+            out[-1][1] = a + ("" if a[-1:] in "([—–-" or b[:1] in ",.;:!?)]—–" else " ") + b
+        else: out.append([k, t, q])
+        glue = folded
+    return out, qn
+
+def short_quote_hint(book):
+    """After `plan`: say so if the narrator is reading many 1-3 word quotes as separate clips (common in non-fiction that
+    puts terms in quotation marks). Nothing is changed; the fix is a setting the reader chooses."""
+    s = getattr(book, "short_quotes", None)
+    if not s or not s["short"]: return
+    eg = ", ".join(f"“{e}”" for e in s["examples"])
+    log.warning(f"{s['short']} of {s['quotes']} quotes are 1-3 words read by the narrator (e.g. {eg}). Each is rendered as its own clip with a pause "
+                f"before and after, which can sound like a stutter mid-sentence. If they are terms in quotation marks rather than speech, "
+                f'set "fold_short_quotes": 3 in book.json and plan again (chunks around them will re-render).')
+
 def load_script(book, unit):
     """scripts/<unit>.json (who speaks each quote) plus the delivery-tag pass. tag_prompt.md writes the tags to a file of
     their own, scripts/<unit>.tags.json; they are used unless the script already has that key (hand-edited tags win)."""
@@ -224,10 +261,10 @@ def plan_unit(book, unit):
         if p["kind"] == "subhead":
             if chunks: chunks[-1]["pause"] = max(chunks[-1]["pause"], P_BREAK)
             t = p["text"].rstrip(); add(t + ("" if t[-1] in ".!?:" else "."), dict(nar, _name="narrator"), P_NUM); continue
-        spans = merge_bare_punct(p["spans"])
-        for si, (k, t) in enumerate(spans):
+        spans, qn_end = fold_short_quotes(merge_bare_punct(p["spans"]), qn, speakers, book)
+        for si, (k, t, q) in enumerate(spans):
             if k == "d":
-                qn += 1; spk = speakers.get(str(qn), "unknown" if speakers else "-")
+                qn = q; spk = speakers.get(str(qn), "unknown" if speakers else "-")
                 v = resolve(book, spk, cast); v["_name"] = spk
             elif k == "e":          # endnote read after its sentence (books/<id>/inject_notes.py), in the cast's "Notes" voice
                 v = resolve(book, "Notes", cast); v["_name"] = "Notes"
@@ -243,10 +280,11 @@ def plan_unit(book, unit):
                 elif si == len(spans) - 1: pause = P_PARA
                 else:
                     nk = spans[si + 1][0]
-                    nspk = speakers.get(str(qn + 1), "unknown" if speakers else "-") if nk == "d" else "narrator"
+                    nspk = speakers.get(str(spans[si + 1][2]), "unknown" if speakers else "-") if nk == "d" else "narrator"
                     nv = resolve(book, nspk, cast)["voice"] if nk == "d" else resolve(book, "Notes", cast)["voice"] if nk == "e" else nar["voice"]
                     pause = P_SAME if nv == v["voice"] else P_CHANGE
                 add(piece, v, pause)
+        qn = qn_end
     if chunks: chunks[-1]["pause"] = P_END
     for i, c in enumerate(chunks):
         said = book.apply_lexicon(c["text"]) if c["backend"] in IPA_LINKS else c["text"]     # hash what the model is given: a lexicon edit then re-renders the chunks that contain the word, and no others
@@ -532,7 +570,7 @@ if __name__ == "__main__":
     if cmd == "preflight": sys.exit(0)
     if cmd == "plan":
         for u in units: plan_unit(book, u)
-        cost_summary(book, units)
+        cost_summary(book, units); short_quote_hint(book)
     elif cmd == "synth":
         bes = {}
         for u in units: synth_unit(book, u, bes)
@@ -544,7 +582,7 @@ if __name__ == "__main__":
         t0 = time.time()
         try:
             for u in units: plan_unit(book, u)
-            cost_summary(book, units)
+            cost_summary(book, units); short_quote_hint(book)
             for u in units:
                 for attempt in range(6):
                     r = subprocess.run([sys.executable, __file__, str(book.dir), "synth", u])
