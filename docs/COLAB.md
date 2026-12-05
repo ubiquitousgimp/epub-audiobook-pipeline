@@ -34,6 +34,21 @@ Add about 4 minutes to install the code and download the 7 GB model each time a 
 10-hour book needs roughly 10 hours of GPU time, about 27 units. Colab bills for the time the runtime is connected, whether
 or not it is rendering, so release it as soon as the download finishes.
 
+How many units you have depends on your plan and changes over time: Google's plans page listed 200 a month for Google AI
+Pro in December 2026. Colab's **Resources** panel shows your balance and the rate the current runtime is using, and that
+panel is the number to trust. Rates other people reported in late 2026, for comparison:
+
+| GPU | Units per hour (reported) |
+|---|---|
+| T4 (16 GB) | about 1.2 |
+| L4 (22.5 GB) | about 1.9 (2.7 on the test run above) |
+| A100 40 GB | about 5.4 |
+| A100 80 GB | about 7.5 |
+| G4 | about 10 |
+
+The larger GPUs are not always available: a request can fail with "no capacity", and some are limited to higher plans.
+If one is refused, try again later by hand. Do not script retries.
+
 Plans without background execution need the browser tab left open for the whole render. A 10-hour render is a long time
 to keep a tab alive; rendering a few units per job (`export_jobs.py <book-dir> ch01 ch02 ...`) keeps each sitting short.
 
@@ -42,6 +57,7 @@ to keep a tab alive; rendering a few units per job (`export_jobs.py <book-dir> c
 A Google account matters more than an audiobook. Colab restricts accounts for the following, so do none of them:
 
 - No ngrok, cloudflared or SSH tunnels. No Gradio or other web UIs. No serving files from the runtime.
+  A model server bound to `127.0.0.1` on the runtime and called only from the same notebook is fine; some models need one.
 - One runtime at a time. No scripts that retry GPU allocation in a loop.
 - Text and audio only. Never put image datasets on the runtime.
 - Move files by upload and download in the notebook. Do not share Drive files that hold book text or audio.
@@ -127,8 +143,33 @@ cell that runs for an hour will outlast the tool call that started it.
 - Text in parentheses can be read as a vocal event: Breeze treats `(sigh)` and `(laugh)` as sounds. Ordinary
   parenthetical asides were read correctly in the test, but check them with `verify.py`.
 - No model card measures how well accents hold. A regional accent that survives ten seconds may still soften over an hour.
-- Other models that need more than an L4 (for example a 35B model that wants an 80 GB GPU) would follow the same
-  export, render, import pattern with their own render script. None has been tried.
+
+## Other models
+
+Breeze was the first to be tried because it fits an L4 and runs from a plain script. These were researched in December
+2026 and **have not been run in this pipeline**. Each would follow the same export, render, import pattern with its own
+render script. Arena scores are Elo from the Artificial Analysis text-to-speech arena, which rates short clips; nothing
+published measures how a voice holds up over hours.
+
+| Model | Arena Elo | Size and memory | Needs | Notes | License |
+|---|---|---|---|---|---|
+| ElevenLabs v4 (paid, for reference) | 1339 | | | | |
+| [Fish Audio Drama 3](https://huggingface.co/fishaudio/drama-3) | 1281 | 35B mixture of experts, about 3B active. A 4-bit build was reported to peak near 58 GB | A100 80 GB or G4 | Built for long multi-speaker work: speaker tags, inline tags such as `[sighs]`, cloning from a clip plus transcript. Runs as a server on `127.0.0.1` inside the runtime | Fish Audio's own licenses (the full and 4-bit builds carry different ones): read them before use |
+| [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) | 1229 | 3B, 8–13 GB | L4 | This page. Ports to MLX and audio.cpp were reported, so it may also run on a Mac | Non-commercial, including the audio |
+| Kokoro (this pipeline's default) | 1060 | | a Mac | | Apache-2.0 |
+| Qwen3-TTS (this pipeline) | 932 | | a Mac | | Apache-2.0 |
+
+Smaller fallbacks: [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (2B, Apache-2.0, a pip API; its card warns about very
+long input), [Ming-3.0-tts](https://huggingface.co/inclusionAI/Ming-3.0-tts-tiny) (0.5B, MIT, weaker English) and
+[Higgs TTS 3](https://huggingface.co/bosonai/higgs-tts-3-4b) (4B, emotion tags, mixed reports).
+
+## Sources
+
+- Arena: <https://artificialanalysis.ai/text-to-speech/leaderboard> (also `/open-weights` and `/controlled-voice`)
+- Colab in Google AI plans: <https://developers.googleblog.com/en/colab-is-now-part-of-your-google-ai-plan/>
+- Colab MCP server: <https://developers.googleblog.com/en/announcing-the-colab-mcp-server-connect-any-ai-agent-to-google-colab/>
+- Colab's disallowed uses: <https://research.google.com/colaboratory/faq.html>
+- Colab GPU capacity reports: <https://github.com/googlecolab/colabtools/issues/6014>
 
 ## License
 
