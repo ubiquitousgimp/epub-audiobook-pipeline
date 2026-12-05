@@ -48,9 +48,13 @@ you or an AI agent, and why the pipeline is built the way it is.
 | `kokoro` | Apple Silicon (mlx-audio) | Default. Kokoro-82M, about 15× realtime on an M-series Mac. Voice blends like `am_onyx:0.7,bm_george:0.3` |
 | `qwen3tts` | Apple Silicon (mlx-audio) | Qwen3-TTS CustomVoice. Slow (0.3–1× realtime) but takes a per-line delivery style |
 | `elevenlabs` | API (paid) | `eleven_v4`. Needs `ELEVENLABS_API_KEY`. Moderation refusals fall back to Kokoro sentence by sentence |
+| `breeze` | A cloud GPU (Google Colab L4) | Breeze TTS 2, 3B. Rendered as a batch job and imported into the chunk cache: see [docs/COLAB.md](docs/COLAB.md). Non-commercial license |
 
 Any speaker can be routed to a different backend (for example, a Kokoro book with one character on ElevenLabs). A new model
 is one file in `pipeline/backends/` exposing `Backend.sr` and `Backend.tts(text, voice, speed)`.
+
+A model that is too big for the Mac does not need a live backend. `breeze` shows the pattern: export the uncached chunks,
+render them wherever there is a GPU, and import the audio into the cache.
 
 Hard-won notes:
 - mlx-audio leaks memory unless `mx.clear_cache()` runs after every generate (13 GB after 900 chunks). The backend does it,
