@@ -173,11 +173,13 @@ def merge_bare_punct(spans):
 
 def fold_short_quotes(spans, qn, speakers, book):
     """spans -> ([kind, text, quote_no], last quote_no). With book.json "fold_short_quotes": N, a quote of N words or fewer
-    that the narrator reads anyway (a term in quotation marks, not a line of speech) goes back into the narration around
-    it, quote marks and all. Otherwise it is rendered as a clip of its own with a pause either side, mid-sentence, which
-    every backend voices as a stutter. Quote numbers still count the folded ones, so scripts stay aligned.
+    that sits inside one of the narrator's sentences (a term in quotation marks, not a line of speech) goes back into the
+    narration around it, quote marks and all. Otherwise it is rendered as a clip of its own with a pause either side,
+    mid-sentence, which every backend voices as a stutter. Quote numbers still count the folded ones, so scripts stay aligned.
+    Never folded, however short: a quote a character speaks (scripts/<unit>.json), a quote that opens its paragraph, and a
+    quote introduced by punctuation (He said, "No." / one word: "No."). Quick-fire dialogue is left exactly as it is.
     Off by default: turning it on changes the text of the chunks around each folded quote, so they re-render. While it is
-    off, quotes of 1-3 words are counted and `plan` says so (short_quote_hint)."""
+    off, the quotes it would fold at N=3 are counted and `plan` says so (short_quote_hint)."""
     n = int(os.environ.get("AUDIOBOOK_FOLD_SHORT_QUOTES", book.cfg.get("fold_short_quotes", 0))); dq = book.cfg.get("dialogue") or {}
     seen = book.__dict__.setdefault("short_quotes", {"quotes": 0, "short": 0, "examples": []})
     out = []; glue = False
@@ -185,7 +187,8 @@ def fold_short_quotes(spans, qn, speakers, book):
         q = None; folded = False
         if k == "d":
             qn += 1; q = qn; spk = speakers.get(str(qn), "unknown" if speakers else "-"); seen["quotes"] += 1
-            words = len(re.findall(r"\w+", t)); term = spk in NARRATOR_KEYS and not re.search(r"[.!?…][’”'\"]?$", t.strip())
+            words = len(re.findall(r"\w+", t))
+            term = spk in NARRATOR_KEYS and bool(out) and out[-1][0] == "n" and bool(re.search(r"[\w(\[—–-]$", out[-1][1].rstrip()))   # mid-sentence: the narration runs straight into it
             if term and words <= (n or 3) and not n:
                 seen["short"] += 1
                 if len(seen["examples"]) < 3 and t.strip() not in seen["examples"]: seen["examples"].append(t.strip())
@@ -204,7 +207,7 @@ def short_quote_hint(book):
     s = getattr(book, "short_quotes", None)
     if not s or not s["short"]: return
     eg = ", ".join(f"“{e}”" for e in s["examples"])
-    log.warning(f"{s['short']} of {s['quotes']} quotes are 1-3 words read by the narrator (e.g. {eg}). Each is rendered as its own clip with a pause "
+    log.warning(f"{s['short']} of {s['quotes']} quotes are 1-3 words inside one of the narrator's sentences (e.g. {eg}). Each is rendered as its own clip with a pause "
                 f"before and after, which can sound like a stutter mid-sentence. If they are terms in quotation marks rather than speech, "
                 f'set "fold_short_quotes": 3 in book.json and plan again (chunks around them will re-render).')
 
