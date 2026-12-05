@@ -103,9 +103,17 @@ example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_re
 **Terms in quotation marks.** Anything inside the book's quote marks is treated as a line of speech and rendered as a clip
 of its own, with a short pause before and after. That is right for dialogue and wrong for an author who puts single words
 and terms in quotation marks mid-sentence: the term comes out as a small stutter, on every backend. `build.py plan` warns
-when it finds them. If they are terms rather than speech, set `"fold_short_quotes": 3` in `book.json` (the number is the
-longest quote, in words, to fold back into its sentence) and plan again. It is off by default, and turning it on re-renders
-the chunks around each folded quote.
+when it finds them, and you choose by ear:
+
+```bash
+python pipeline/quote_audition.py books/my-book        # or name units; --n examples, --words longest quote to fold
+```
+
+It picks a few such sentences from across the book and writes two files to `books/my-book/audition/`: A, as the book reads
+them now, and B, with each short quote folded back into its sentence. If B sounds better, set `"fold_short_quotes": 3` in
+`book.json` for the whole book, or on one entry in `units` for that chapter only, and plan again. The number is the longest
+quote, in words, to fold. It is off by default, the audition touches nothing in the cache, and turning the setting on
+re-renders only the chunks around each folded quote.
 
 Only a quote that the narration runs straight into is folded (`he called it the "gap" between them`). Dialogue is never
 touched, however short: not a line a character speaks, not a quote that opens its paragraph, and not one introduced by a

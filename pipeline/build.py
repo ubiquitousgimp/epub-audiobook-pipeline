@@ -171,7 +171,7 @@ def merge_bare_punct(spans):
         else: out.append([k, t])
     return out
 
-def fold_short_quotes(spans, qn, speakers, book):
+def fold_short_quotes(spans, qn, speakers, book, n=0):
     """spans -> ([kind, text, quote_no], last quote_no). With book.json "fold_short_quotes": N, a quote of N words or fewer
     that sits inside one of the narrator's sentences (a term in quotation marks, not a line of speech) goes back into the
     narration around it, quote marks and all. Otherwise it is rendered as a clip of its own with a pause either side,
@@ -179,8 +179,9 @@ def fold_short_quotes(spans, qn, speakers, book):
     Never folded, however short: a quote a character speaks (scripts/<unit>.json), a quote that opens its paragraph, and a
     quote introduced by punctuation (He said, "No." / one word: "No."). Quick-fire dialogue is left exactly as it is.
     Off by default: turning it on changes the text of the chunks around each folded quote, so they re-render. While it is
-    off, the quotes it would fold at N=3 are counted and `plan` says so (short_quote_hint)."""
-    n = int(os.environ.get("AUDIOBOOK_FOLD_SHORT_QUOTES", book.cfg.get("fold_short_quotes", 0))); dq = book.cfg.get("dialogue") or {}
+    off, the quotes it would fold at N=3 are counted and `plan` says so (short_quote_hint). The setting can also sit on
+    one unit in book.json, to fold in that chapter only; quote_audition.py renders both ways so the choice is made by ear."""
+    dq = book.cfg.get("dialogue") or {}
     seen = book.__dict__.setdefault("short_quotes", {"quotes": 0, "short": 0, "examples": []})
     out = []; glue = False
     for k, t in spans:
@@ -208,8 +209,8 @@ def short_quote_hint(book):
     if not s or not s["short"]: return
     eg = ", ".join(f"“{e}”" for e in s["examples"])
     log.warning(f"{s['short']} of {s['quotes']} quotes are 1-3 words inside one of the narrator's sentences (e.g. {eg}). Each is rendered as its own clip with a pause "
-                f"before and after, which can sound like a stutter mid-sentence. If they are terms in quotation marks rather than speech, "
-                f'set "fold_short_quotes": 3 in book.json and plan again (chunks around them will re-render).')
+                f"before and after, which can sound like a stutter mid-sentence. To hear a few of them both ways, run "
+                f'pipeline/quote_audition.py {book.dir}; if folded sounds better, set "fold_short_quotes": 3 in book.json (or on one unit) and plan again.')
 
 def load_script(book, unit):
     """scripts/<unit>.json (who speaks each quote) plus the delivery-tag pass. tag_prompt.md writes the tags to a file of
@@ -250,6 +251,7 @@ def plan_unit(book, unit):
         add(title_case(doc["title"]) + ("." if not doc["title"].endswith(".") else ""), nar, P_TITLE)
     for line in ucfg.get("spoken_after_title", []): add(line, nar, P_TITLE)
     qn = 0
+    fold_n = int(os.environ.get("AUDIOBOOK_FOLD_SHORT_QUOTES", ucfg.get("fold_short_quotes", book.cfg.get("fold_short_quotes", 0))))   # env > unit > book
     for pi, p in enumerate(doc["paras"]):
         ptag = ptags.get(str(pi), "").strip()
         if p["kind"] == "break":
@@ -264,7 +266,7 @@ def plan_unit(book, unit):
         if p["kind"] == "subhead":
             if chunks: chunks[-1]["pause"] = max(chunks[-1]["pause"], P_BREAK)
             t = p["text"].rstrip(); add(t + ("" if t[-1] in ".!?:" else "."), dict(nar, _name="narrator"), P_NUM); continue
-        spans, qn_end = fold_short_quotes(merge_bare_punct(p["spans"]), qn, speakers, book)
+        spans, qn_end = fold_short_quotes(merge_bare_punct(p["spans"]), qn, speakers, book, fold_n)
         for si, (k, t, q) in enumerate(spans):
             if k == "d":
                 qn = q; spk = speakers.get(str(qn), "unknown" if speakers else "-")
