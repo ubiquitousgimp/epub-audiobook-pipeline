@@ -121,6 +121,37 @@ python pipeline/build.py books/my-book book
 `breeze_job.zip` holds the book's text, and the notebook's copy of it lives on the runtime until you release it. Keep both
 private, and delete the zip files when the book is built.
 
+## What is worth saving
+
+A Colab runtime is disposable: when it is released, its disk goes with it. That raises the question of what to keep.
+
+**The notebook: nothing to gain.** Saving a notebook keeps its cells, not the machine. The cells are already in this repo,
+so there is nothing to rebuild next time. If an agent drove a scratch notebook and uploaded the job through cells, those
+cells hold the book's text; leave that notebook unsaved and close the tab when you are done.
+
+**The installed model: not worth it.** Each new runtime spends about 4 minutes installing the code and downloading the
+7 GB model, then 1 to 2.5 minutes warming up: roughly 0.3 compute units. Keeping the model in Google Drive does not beat
+that. The download took about a minute in the test, and copying 7 GB out of Drive is usually slower.
+
+**The finished audio: this is the part to protect.** A runtime that dies eight hours into a ten-hour render, before
+anything was downloaded, takes about 22 units of work with it. Two ways to guard against that:
+
+1. Render a few units per sitting and download each batch (`export_jobs.py <book-dir> ch01 ch02 ...`). This is how the
+   scripts already work. It needs no Drive access, and the most you can lose is one sitting.
+2. Mount Google Drive and write the audio there as it renders. Nothing is lost if the runtime dies, but the notebook must
+   be granted access to your whole Drive, and the book's audio sits in Drive until you delete it. The notebook here does
+   not do this.
+
+Start with the first. The second only earns its trade-offs for whole books rendered in one go.
+
+**Habits save more than storage does.**
+
+- Pick the voice before a long render. Audition with short clips, not chapters.
+- Queue everything for one session. Every release and reconnect costs the 0.3 units again.
+- Do not leave a runtime connected while you decide something or step away: idle time is billed like rendering time.
+  If the wait will be longer than the five or six minutes a fresh start takes, release it.
+- Release the runtime as soon as the download has finished.
+
 ## Driving it from a coding agent
 
 Google publishes an MCP server, [`googlecolab/colab-mcp`](https://github.com/googlecolab/colab-mcp), that lets an agent
