@@ -1,7 +1,8 @@
 # Rendering on a Colab GPU (Breeze TTS 2)
 
-Some open TTS models are too big for a Mac but fit a mid-range cloud GPU. This page covers one of them, Breeze TTS 2,
-rendered on Google Colab and assembled locally by the normal pipeline. Many Google AI plans include Colab compute units,
+Some open TTS models are too big or too slow for a Mac but fit a mid-range cloud GPU. This page covers one of them,
+Breeze TTS 2, rendered on Google Colab and assembled locally by the normal pipeline. Breeze also runs on an Apple
+Silicon Mac at about half the speed, with nothing leaving the machine: see [BREEZE-MAC.md](BREEZE-MAC.md). Many Google AI plans include Colab compute units,
 so for some people this costs nothing extra.
 
 Status: tested once, in December 2026, on one 12-minute chapter (62 chunks) of a non-fiction book. Every chunk passed
@@ -83,7 +84,8 @@ What works is to design a voice once and clone every chunk from that one clip:
    ```
 
 2. `export_jobs.py <book-dir> --design` packs three takes of each. Render them with the notebook, listen, and keep the
-   take you like as a file in the book folder.
+   take you like as a file in the book folder. On a Mac, `breeze_design.py` makes the same takes locally and costs
+   nothing.
 3. Point the entry at it. `ref_text` must be exactly the words spoken in the clip:
 
    ```json
@@ -169,8 +171,9 @@ cell that runs for an hour will outlast the tool call that started it.
 ## Known limits
 
 - English and Chinese only.
-- Delivery tags (`[whispers]`, per-paragraph moods) are not passed to Breeze yet. Its "voice direction" mode takes a
-  written instruction alongside the reference clip, so the mapping is possible; it has not been tested.
+- Delivery tags (`[whispers]`, per-paragraph moods) are exported as Breeze "voice direction" instructions (the same
+  reference clip, plus the tag as an instruction, cfg 4). That works on the Mac route; a tagged job has not been rendered
+  on Colab yet, and neither has a job with more than one voice.
 - Text in parentheses can be read as a vocal event: Breeze treats `(sigh)` and `(laugh)` as sounds. Ordinary
   parenthetical asides were read correctly in the test, but check them with `verify.py`.
 - No model card measures how well accents hold. A regional accent that survives ten seconds may still soften over an hour.
@@ -186,7 +189,7 @@ published measures how a voice holds up over hours.
 |---|---|---|---|---|---|
 | ElevenLabs v4 (paid, for reference) | 1339 | | | | |
 | [Fish Audio Drama 3](https://huggingface.co/fishaudio/drama-3) | 1281 | 35B mixture of experts, about 3B active. A 4-bit build was reported to peak near 58 GB | A100 80 GB or G4 | Built for long multi-speaker work: speaker tags, inline tags such as `[sighs]`, cloning from a clip plus transcript. Runs as a server on `127.0.0.1` inside the runtime | Fish Audio's own licenses (the full and 4-bit builds carry different ones): read them before use |
-| [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) | 1229 | 3B, 8–13 GB | L4 | This page. Ports to MLX and audio.cpp were reported, so it may also run on a Mac | Non-commercial, including the audio |
+| [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) | 1229 | 3B, 8–13 GB | L4 | This page. Also runs on a Mac through MLX: [BREEZE-MAC.md](BREEZE-MAC.md) | Non-commercial, including the audio |
 | Kokoro (this pipeline's default) | 1060 | | a Mac | | Apache-2.0 |
 | Qwen3-TTS (this pipeline) | 932 | | a Mac | | Apache-2.0 |
 

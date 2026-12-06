@@ -26,7 +26,7 @@ MAX_CHUNK, HARD_MAX = 320, 420
 CHUNK_SIZES = {"kokoro": (320, 420), "elevenlabs": (1400, 1800)}   # v4 takes 5k chars; long chunks = fewer seams in long sentences (book.json "chunk": [soft, hard] overrides)
 PAID = {"elevenlabs"}                       # backends that cost money: preflight and the cost estimate apply to every voice routed to them
 IPA_LINKS = {"kokoro"}                      # backends that read lexicon.json as inline [word](/ipa/) links (the others set ipa_links = False)
-TAGGED = {"elevenlabs", "qwen3tts"}         # backends that use the per-line delivery tags ([whispers]: v4 audio tag / Qwen3-TTS instruct)
+TAGGED = {"elevenlabs", "qwen3tts", "breeze"}         # backends that use the per-line delivery tags ([whispers]: v4 audio tag / Qwen3-TTS instruct / Breeze voice direction)
 CREDITS_PER_CHAR = {"elevenlabs": 0.44}     # measured 2026-10-13 at the eleven_v4 list rate (0.12 during the launch discount that ended Oct 12)
 # af_nicole is Kokoro's whisper/ASMR voice: never put it in a pool (2026-10-06)
 TARGET_RMS_DB, PEAK_MAX = -20.0, 0.95
@@ -40,6 +40,7 @@ def jsave(p, d): Path(p).write_text(json.dumps(d, ensure_ascii=False, indent=1))
 class Book:
     def __init__(self, d):
         self.dir = Path(d).resolve(); self.cfg = jload(self.dir / "book.json")
+        os.environ["AUDIOBOOK_BOOK_DIR"] = str(self.dir)      # for backends that keep per-book files (breeze_voices.json)
         self.id = self.cfg["id"]; self.text = self.dir / "text"; self.scripts = self.dir / "scripts"
         self.backend_name = os.environ.get("AUDIOBOOK_BACKEND", self.cfg.get("backend", "kokoro"))   # default backend; cast entries may route a voice elsewhere
         self.out = self.cache_dir(self.backend_name); self.out.mkdir(parents=True, exist_ok=True)     # plans + assembled units live under the default backend

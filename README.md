@@ -48,13 +48,13 @@ you or an AI agent, and why the pipeline is built the way it is.
 | `kokoro` | Apple Silicon (mlx-audio) | Default. Kokoro-82M, about 15× realtime on an M-series Mac. Voice blends like `am_onyx:0.7,bm_george:0.3` |
 | `qwen3tts` | Apple Silicon (mlx-audio) | Qwen3-TTS CustomVoice. Slow (0.3–1× realtime) but takes a per-line delivery style |
 | `elevenlabs` | API (paid) | `eleven_v4`. Needs `ELEVENLABS_API_KEY`. Moderation refusals fall back to Kokoro sentence by sentence |
-| `breeze` | A cloud GPU (Google Colab L4) | Breeze TTS 2, 3B. Rendered as a batch job and imported into the chunk cache: see [docs/COLAB.md](docs/COLAB.md). Non-commercial license |
+| `breeze` | Apple Silicon (mlx-audio), or a cloud GPU | Breeze TTS 2, 3B. Voices designed from a description, then cloned; takes a per-line delivery style. About 0.5× realtime on a Mac ([docs/BREEZE-MAC.md](docs/BREEZE-MAC.md)), about 1× as a batch job on a Colab L4 ([docs/COLAB.md](docs/COLAB.md)). Non-commercial license |
 
 Any speaker can be routed to a different backend (for example, a Kokoro book with one character on ElevenLabs). A new model
 is one file in `pipeline/backends/` exposing `Backend.sr` and `Backend.tts(text, voice, speed)`.
 
-A model that is too big for the Mac does not need a live backend. `breeze` shows the pattern: export the uncached chunks,
-render them wherever there is a GPU, and import the audio into the cache.
+A model that is too big or too slow for the Mac does not need a live backend. `breeze` shows the pattern: export the
+uncached chunks, render them wherever there is a GPU, and import the audio into the cache.
 
 Hard-won notes:
 - mlx-audio leaks memory unless `mx.clear_cache()` runs after every generate (13 GB after 900 chunks). The backend does it,
@@ -126,7 +126,8 @@ Optional settings (environment variables):
 - `WHISPER_URL`: an OpenAI-compatible transcription endpoint for `verify.py`
 - `AUDIOBOOK_BACKEND`: render with a different backend than the one in `book.json`
 - `AUDIOBOOK_WORKERS`, `AUDIOBOOK_MAX_CHUNKS`: parallel requests, and a cap on chunks per run (useful for a cheap test)
-- `ELEVENLABS_MODEL`, `QWEN3_TTS_MODEL`: override a backend's model
+- `ELEVENLABS_MODEL`, `QWEN3_TTS_MODEL`, `BREEZE_MLX_MODEL`: override a backend's model
+- `BREEZE_SEED`: seed for Breeze chunks (re-render a bad chunk with another one); `BREEZE_LOCAL=0`: never render Breeze on this machine
 
 Keep API keys in your environment or secret manager, never in this folder.
 
@@ -156,7 +157,7 @@ and please do not attach book text or audio from a copyrighted book.
 ## Credits
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and its [misaki](https://github.com/hexgrad/misaki) phonemizer
-- [mlx-audio](https://github.com/Blaizzy/mlx-audio) for running Kokoro and Qwen3-TTS on Apple Silicon
+- [mlx-audio](https://github.com/Blaizzy/mlx-audio) for running Kokoro, Qwen3-TTS and Breeze TTS 2 on Apple Silicon
 - [Storyteller](https://gitlab.com/storyteller-platform/storyteller) (MIT). The scripts in `storyteller/` reimplement its
   published alignment logic in Python to predict its results; no Storyteller code is included.
 

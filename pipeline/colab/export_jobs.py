@@ -11,6 +11,7 @@ import json, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build
+from backends.breeze import split_tag
 HERE = Path(__file__).resolve().parent
 ROOT = "/content/job"                       # where the notebook unpacks the zip
 CPS = 16.6                                  # characters per second of speech, measured on one chapter
@@ -40,8 +41,9 @@ def main():
                 src = book.dir / v["ref_audio"]
                 if not src.is_file(): raise SystemExit(f"reference clip not found: {src}")
                 refs[c["voice"]] = src; seen.add(c["id"])
-                jobs.append({"id": c["id"], "text": c["text"], "ref_audio": f"{ROOT}/voices/{c['voice']}{src.suffix}", "ref_text": v["ref_text"].strip(),
-                             "cfg": 1.0, "seed": 42, "out": f"{ROOT}/out/{u}/{c['id']}.wav"})
+                text, ins = split_tag(c["text"])
+                jobs.append({"id": c["id"], "text": text, "ref_audio": f"{ROOT}/voices/{c['voice']}{src.suffix}", "ref_text": v["ref_text"].strip(),
+                             **({"instruction": ins, "cfg": 4.0} if ins else {"cfg": 1.0}), "seed": 42, "out": f"{ROOT}/out/{u}/{c['id']}.wav"})
     if not jobs: print("nothing to render: every breeze chunk is already in the cache" if not design else "no voices waiting for a design"); return
     out = book.dir / "breeze_job.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
