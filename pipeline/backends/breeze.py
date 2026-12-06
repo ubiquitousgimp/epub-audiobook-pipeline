@@ -17,7 +17,9 @@ SEED = int(os.environ.get("BREEZE_SEED", "42"))      # a re-roll of flagged chun
 OFFLINE = ("breeze chunks cannot be rendered on this machine (no mlx-audio Breeze model, or BREEZE_LOCAL=0): run "
            "pipeline/colab/export_jobs.py, render breeze_job.zip (docs/COLAB.md), then pipeline/colab/import_chunks.py and build.py assemble")
 
-TAG = re.compile(r"^\[([^\]]+)\]\s*")
+TAG = re.compile(r"^\[([a-z][a-z ,;'\-]*)\]\s+(?=\S)")      # a delivery tag: lowercase words, then a space and the line itself
+NOT_TAG = set("the a an and of to he she it they we you i his her their its my our your is was are were as at on for but or not that this sic who which them him me us had has have".split())
+BRACKETS = re.compile(r"\[([^\]]*)\]")                    # an editor's bracket in the text ("[W]hen", "[his]"): speak the words, drop the brackets
 GERUND = {"shouts": "shouting", "whispers": "whispering", "laughs": "laughing", "yells": "yelling", "screams": "screaming", "mutters": "muttering", "sighs": "sighing",
           "cries": "crying", "sobs": "sobbing", "sings": "singing", "chants": "chanting", "hisses": "hissing", "groans": "groaning", "growls": "growling", "gasps": "gasping"}
 def direction(tag):
@@ -26,9 +28,12 @@ def direction(tag):
     parts = ([" and ".join(g)] if g else []) + ([f"in {'an' if adj[0][:1] in 'aeiou' else 'a'} {' and '.join(adj)} tone"] if adj else [])
     return "Say this " + ", ".join(parts) + "." if parts else None
 def split_tag(text):
-    """(text without its leading [tag], instruction or None). build.py prefixes the tag because this backend is in TAGGED."""
+    """(text to speak, instruction or None). build.py prefixes a delivery tag because this backend is in TAGGED. A bracket the
+    book itself opens a line with ("[W]hen", "[his] friend") is not a tag: its words are spoken and only the brackets go."""
     m = TAG.match(text)
-    return (TAG.sub("", text, count=1), direction(m.group(1))) if m else (text, None)
+    if m and (len(m.group(1)) < 3 or any(w in NOT_TAG for w in re.split(r"[ ,;]+", m.group(1)))): m = None      # "[his] friend": the book's own bracket, not a tag
+    ins = direction(m.group(1)) if m else None
+    return BRACKETS.sub(r"\1", TAG.sub("", text, count=1) if ins else text), ins
 
 class Backend:
     sr = 24000
