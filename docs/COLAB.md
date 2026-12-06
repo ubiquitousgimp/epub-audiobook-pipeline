@@ -5,9 +5,17 @@ Breeze TTS 2, rendered on Google Colab and assembled locally by the normal pipel
 Silicon Mac at about half the speed, with nothing leaving the machine: see [BREEZE-MAC.md](BREEZE-MAC.md). Many Google AI plans include Colab compute units,
 so for some people this costs nothing extra.
 
-Status: tested once, in December 2026, on one 12-minute chapter (62 chunks) of a non-fiction book. Every chunk passed
-`verify.py`. The notebook's cells are the commands from that run, but the notebook has not yet been run start to finish by
-hand. Treat the numbers below as one measurement, not a benchmark.
+Status: tested twice, in December 2026. First on one 12-minute chapter (62 chunks) of a non-fiction book: every chunk
+passed `verify.py`. Then on the narrator of a whole book in one overnight session (2,227 chunks, 5.7 hours of audio), driven
+by a coding agent through a browser tab. All the audio came home, but not smoothly:
+[A whole book in one session](#a-whole-book-in-one-session-what-went-wrong) is the honest account. The notebook's cells are
+the commands from the first run, but the notebook has not yet been run start to finish by hand. Treat the numbers below as
+two measurements, not a benchmark.
+
+**Which route to use.** This page is the browser route: a notebook in a Colab tab, run by hand or by an agent through
+Google's MCP server. It suits a chapter, a test, or a few units per sitting. For a whole book left to run unattended,
+Google's [Colab CLI](https://github.com/googlecolab/google-colab-cli) looks like the better tool: it starts and stops the
+machine from a terminal and moves files without a browser. It has not been used with this pipeline yet.
 
 ## How it works
 
@@ -29,11 +37,16 @@ Measured on a Colab L4 (22.5 GB), which Colab's resource panel billed at about 2
 | | Speed | GPU memory | Start-up |
 |---|---|---|---|
 | Default mode | 0.25× realtime | 8 GB | none |
-| Fast mode (`render_breeze.py` default) | 1.0–1.1× realtime | 13 GB | 1–2.5 min warm-up per run |
+| Fast mode (`render_breeze.py` default) | 1.0–1.1× realtime | 13–17 GB | 1–3 min warm-up per run |
 
 Add about 4 minutes to install the code and download the 7 GB model each time a runtime starts. At those rates a
 10-hour book needs roughly 10 hours of GPU time, about 27 units. Colab bills for the time the runtime is connected, whether
 or not it is rendering, so release it as soon as the download finishes.
+
+The whole-book run matched that estimate: 5.7 hours of audio took 5.6 hours on the L4. Fast mode cannot take a chunk whose
+prompt runs past about 256 tokens (14 of the 2,227 chunks, each a long passage with a long reference transcript). Those
+fail with an error in `log.jsonl` and nothing else is affected; run `render_breeze.py` once more with `BREEZE_FAST=0` and it
+renders only what is missing, at the slower speed.
 
 How many units you have depends on your plan and changes over time: Google's plans page listed 200 a month for Google AI
 Pro in December 2026. Colab's **Resources** panel shows your balance and the rate the current runtime is using, and that
@@ -136,15 +149,19 @@ cells hold the book's text; leave that notebook unsaved and close the tab when y
 that. The download took about a minute in the test, and copying 7 GB out of Drive is usually slower.
 
 **The finished audio: this is the part to protect.** A runtime that dies eight hours into a ten-hour render, before
-anything was downloaded, takes about 22 units of work with it. Two ways to guard against that:
+anything was downloaded, takes about 22 units of work with it. Three ways to guard against that:
 
 1. Render a few units per sitting and download each batch (`export_jobs.py <book-dir> ch01 ch02 ...`). This is how the
    scripts already work. It needs no Drive access, and the most you can lose is one sitting.
-2. Mount Google Drive and write the audio there as it renders. Nothing is lost if the runtime dies, but the notebook must
+2. Download checkpoints while a background render runs. `colab/checkpoint_cell.py` is a cell that zips the chunks finished
+   since its last run and hands the zip to the browser; `colab/watch_downloads.py <book-dir>` on your computer imports each
+   zip as it lands. Run the cell every half hour, or better, every few compute units of work: on a faster, dearer GPU half
+   an hour is a lot to lose. It needs no Drive access, but it depends on the browser: see the next section.
+3. Mount Google Drive and write the audio there as it renders. Nothing is lost if the runtime dies, but the notebook must
    be granted access to your whole Drive, and the book's audio sits in Drive until you delete it. The notebook here does
    not do this.
 
-Start with the first. The second only earns its trade-offs for whole books rendered in one go.
+Start with the first. The others only earn their trade-offs for whole books rendered in one go.
 
 **Habits save more than storage does.**
 
@@ -153,6 +170,38 @@ Start with the first. The second only earns its trade-offs for whole books rende
 - Do not leave a runtime connected while you decide something or step away: idle time is billed like rendering time.
   If the wait will be longer than the five or six minutes a fresh start takes, release it.
 - Release the runtime as soon as the download has finished.
+
+## A whole book in one session: what went wrong
+
+The second test rendered a whole book's narrator overnight: an agent started `render_breeze.py` in the background on an
+L4, polled it every five minutes, and ran the checkpoint cell every half hour. The render itself never faltered. Everything
+that went wrong was in getting the audio out through a browser tab nobody was watching.
+
+- **The browser stopped saving downloads after the fourth zip.** Chrome let four through, then showed "Download multiple
+  files: Allow / Block" at the top of the tab and waited. The downloads come from the notebook's output frame, an address
+  ending in `colab.googleusercontent.com` that is different in every session, so allowing automatic downloads for
+  `colab.research.google.com` beforehand does not cover it. Only a person can click that prompt. Seven checkpoints queued
+  up behind it for eight hours.
+- **Asking again made it worse.** Each retry queued another copy of the same zip: 29 downloads for 7 files.
+- **One large cell output cut the agent off.** The MCP server closes its link to the notebook if a cell prints more than
+  1 MiB, and the notebook did not reconnect on its own. Keep every cell's output short. A few hundred kilobytes is fine.
+- **Colab reclaimed the machine as idle.** With no cells being run from the browser, a `nohup` job does not count as
+  activity. The runtime was gone a few hours after the last cell ran, along with a second small job that had not been
+  checkpointed.
+- **Nothing that had been checkpointed was lost.** Chrome had already fetched every queued zip. When the prompt was
+  answered in the morning, all of them were saved, after the runtime was gone. The loss was about half an hour of GPU work.
+
+What to do differently, if you run a long job this way:
+
+- Be at the computer for the first several checkpoints, and click Allow when the prompt appears. Or add `[*.]googleusercontent.com` under Chrome's
+  Settings → Privacy and security → Site settings → Automatic downloads before you start; that pattern is what the prompt
+  asks about, but it was not tried on this run.
+- Keep the computer awake and the screen unlocked, so you can see the tab.
+- Ask for each zip once. If one does not arrive, look at the tab before doing anything else.
+- Take the last checkpoint and release the runtime as soon as the render ends. Do not leave it for the morning.
+- Note your unit balance before and after. Units also expire 90 days after purchase, so a drop is not always usage.
+
+Or do not run long jobs this way: render a few units per sitting, or use the CLI.
 
 ## Driving it from a coding agent
 
@@ -166,14 +215,23 @@ claude mcp add --scope user colab-mcp -- uvx "git+https://github.com/googlecolab
 ```
 
 Long renders should be started in the background on the runtime (`nohup ... &`) and polled with short cells, because a
-cell that runs for an hour will outlast the tool call that started it.
+cell that runs for an hour will outlast the tool call that started it. Keep each cell's output well under 1 MiB, or the
+server drops the notebook (see above). An agent cannot answer the browser's own prompts, such as the one for multiple
+downloads.
+
+Google also publishes the [Colab CLI](https://github.com/googlecolab/google-colab-cli) (`pip install google-colab-cli`),
+which can start a GPU runtime (`colab new --gpu L4`), run a script on it, download files and stop it, all from a terminal.
+For an agent, or for any unattended job, that removes the browser from the picture. It signs in to your Google account
+once, in a browser, with a code you paste into the terminal. This pipeline has not been run through it yet.
 
 ## Known limits
 
 - English and Chinese only.
 - Delivery tags (`[whispers]`, per-paragraph moods) are exported as Breeze "voice direction" instructions (the same
   reference clip, plus the tag as an instruction, cfg 4). That works on the Mac route; a tagged job has not been rendered
-  on Colab yet, and neither has a job with more than one voice.
+  on Colab yet, and neither has a job with more than one voice. `export_jobs.py <book-dir> --skip-uncast` packs the
+  chunks whose voice already has a reference clip and leaves the rest for a later job, so a narrator can be rendered
+  before the rest of the cast is chosen.
 - Text in parentheses can be read as a vocal event: Breeze treats `(sigh)` and `(laugh)` as sounds. Ordinary
   parenthetical asides were read correctly in the test, but check them with `verify.py`.
 - No model card measures how well accents hold. A regional accent that survives ten seconds may still soften over an hour.
@@ -202,6 +260,7 @@ long input), [Ming-3.0-tts](https://huggingface.co/inclusionAI/Ming-3.0-tts-tiny
 - Arena: <https://artificialanalysis.ai/text-to-speech/leaderboard> (also `/open-weights` and `/controlled-voice`)
 - Colab in Google AI plans: <https://developers.googleblog.com/en/colab-is-now-part-of-your-google-ai-plan/>
 - Colab MCP server: <https://developers.googleblog.com/en/announcing-the-colab-mcp-server-connect-any-ai-agent-to-google-colab/>
+- Colab CLI: <https://github.com/googlecolab/google-colab-cli>
 - Colab's disallowed uses: <https://research.google.com/colaboratory/faq.html>
 - Colab GPU capacity reports: <https://github.com/googlecolab/colabtools/issues/6014>
 
