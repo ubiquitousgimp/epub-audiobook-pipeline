@@ -5,17 +5,24 @@ Breeze TTS 2, rendered on Google Colab and assembled locally by the normal pipel
 Silicon Mac at about half the speed, with nothing leaving the machine: see [BREEZE-MAC.md](BREEZE-MAC.md). Many Google AI plans include Colab compute units,
 so for some people this costs nothing extra.
 
-Status: tested twice, in December 2026. First on one 12-minute chapter (62 chunks) of a non-fiction book: every chunk
-passed `verify.py`. Then on the narrator of a whole book in one overnight session (2,227 chunks, 5.7 hours of audio), driven
-by a coding agent through a browser tab. All the audio came home, but not smoothly:
-[A whole book in one session](#a-whole-book-in-one-session-what-went-wrong) is the honest account. The notebook's cells are
-the commands from the first run, but the notebook has not yet been run start to finish by hand. Treat the numbers below as
-two measurements, not a benchmark.
+Status: December 2026, two runs.
+
+- **One chapter, as a first test.** 62 chunks of a non-fiction book; every chunk passed `verify.py`.
+- **The narrator of a whole book, in one overnight session.** 2,227 chunks, 5.7 hours of audio, driven by a coding
+  agent through a browser tab. All the audio came home, but not smoothly:
+  [A whole book in one session](#a-whole-book-in-one-session-what-went-wrong) is the honest account.
+
+That book is now finished. Its other 35 voices were designed and rendered on a Mac, both sets of audio went into one
+cache, and the result passed its checks and aligned as a read-along: [BREEZE-MAC.md](BREEZE-MAC.md#what-the-check-finds)
+has the numbers. So the render side is proven on a whole book. What is not proven is the notebook run by hand from
+start to finish (its cells are the commands from the first run), and a job with more than one voice on Colab. Treat
+the numbers below as two measurements, not a benchmark.
 
 **Which route to use.** This page is the browser route: a notebook in a Colab tab, run by hand or by an agent through
 Google's MCP server. It suits a chapter, a test, or a few units per sitting. For a whole book left to run unattended,
 Google's [Colab CLI](https://github.com/googlecolab/google-colab-cli) looks like the better tool: it starts and stops the
-machine from a terminal and moves files without a browser. It has not been used with this pipeline yet.
+machine from a terminal and moves files without a browser. So far it has only been used here to read the unit balance
+(`colab usage`); no render has been run through it yet.
 
 ## How it works
 
@@ -98,16 +105,18 @@ What works is to design a voice once and clone every chunk from that one clip:
 
 2. `export_jobs.py <book-dir> --design` packs three takes of each. Render them with the notebook, listen, and keep the
    take you like as a file in the book folder. On a Mac, `breeze_design.py` makes the same takes locally and costs
-   nothing.
+   nothing. That is the better place for it: the 35 voices of the whole-book run were first designed on Colab, and
+   those takes were lost when the runtime was reclaimed before they were downloaded. They were made again on the Mac.
 3. Point the entry at it. `ref_text` must be exactly the words spoken in the clip:
 
    ```json
    {"narrator": {"ref_audio": "voices/narrator.flac", "ref_text": "About ten seconds of plain prose, written by you, in the register of the book."}}
    ```
 
-4. Before rendering a book, clone a few consecutive chunks from each candidate and listen across the joins. In the test,
-   one reference clip cloned cleanly for a whole chapter and another introduced garbled words, pitch jumps and noise within
-   a minute. Pick the voice first; render the book second.
+4. Before rendering a book, clone a few consecutive chunks from each candidate and listen across the joins. In the first
+   test, one reference clip cloned cleanly for a whole chapter and another introduced garbled words, pitch jumps and noise
+   within a minute. Pick the voice first; render the book second. A clip that passes this holds up: the narrator chosen
+   this way stayed the same voice across 2,227 chunks.
 
 Only clone voices you have the right to use: a designed voice like the above, or your own. Do not clone a real person, a
 narrator or a voice from another service without their consent. Breeze's license forbids it, and so may the law.
@@ -201,7 +210,9 @@ What to do differently, if you run a long job this way:
 - Take the last checkpoint and release the runtime as soon as the render ends. Do not leave it for the morning.
 - Note your unit balance before and after. Units also expire 90 days after purchase, so a drop is not always usage.
 
-Or do not run long jobs this way: render a few units per sitting, or use the CLI.
+Or do not run long jobs this way: render a few units per sitting, or use the CLI. Splitting the book also worked well:
+the narrator, who has most of the lines, on Colab, and the cast and every later fix on a Mac
+([BREEZE-MAC.md](BREEZE-MAC.md#mixing-colab-and-the-mac-in-one-book)).
 
 ## Driving it from a coding agent
 
@@ -222,7 +233,9 @@ downloads.
 Google also publishes the [Colab CLI](https://github.com/googlecolab/google-colab-cli) (`pip install google-colab-cli`),
 which can start a GPU runtime (`colab new --gpu L4`), run a script on it, download files and stop it, all from a terminal.
 For an agent, or for any unattended job, that removes the browser from the picture. It signs in to your Google account
-once, in a browser, with a code you paste into the terminal. This pipeline has not been run through it yet.
+once, in a browser, with a code you paste into the terminal. `colab usage` (balance and current rate) and
+`colab sessions` have been used here; a render has not been run through it yet. Do not use its `colab ssh` command:
+the rule against SSH into a runtime applies whichever tool opens the connection.
 
 ## Known limits
 
@@ -231,7 +244,7 @@ once, in a browser, with a code you paste into the terminal. This pipeline has n
   reference clip, plus the tag as an instruction, cfg 4). That works on the Mac route; a tagged job has not been rendered
   on Colab yet, and neither has a job with more than one voice. `export_jobs.py <book-dir> --skip-uncast` packs the
   chunks whose voice already has a reference clip and leaves the rest for a later job, so a narrator can be rendered
-  before the rest of the cast is chosen.
+  before the rest of the cast is chosen. The whole-book run was done that way.
 - Text in parentheses can be read as a vocal event: Breeze treats `(sigh)` and `(laugh)` as sounds. Ordinary
   parenthetical asides were read correctly in the test, but check them with `verify.py`.
 - No model card measures how well accents hold. A regional accent that survives ten seconds may still soften over an hour.

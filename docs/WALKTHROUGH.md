@@ -22,7 +22,7 @@ taste is done by you or by an AI agent that can read and write files:
 | Decide who speaks each quote | An agent, from a prompt template (`attrib_prompt.md`) |
 | Add delivery directions like `[whispers]` | An agent (`tag_prompt.md`). Only some voices use them |
 | Pronunciations for odd names | You or an agent (`lexicon.json`) |
-| Give every speaker a voice | Script (`build.py cast`), then you choose the main ones by ear (`audition.py`) |
+| Give every speaker a voice | Script (`build.py cast`), then you choose the main ones by ear (`audition.py` for Kokoro, `breeze_design.py` for voices made from a description) |
 | Render, level, add pauses, join, write the `.m4b` | Script (`build.py all`) |
 | Catch bad audio | Script (length checks in the build, `verify.py` with whisper) |
 
@@ -31,7 +31,9 @@ So there are three ways in:
 - **A single-voice book** needs no AI at all: write one config file and run three commands (Part 1).
 - **A multi-voice book** needs an agent for the speaker labels, or many hours of labelling by hand (Part 2). The prompts
   are plain text, so any capable agent works.
-- **A paid or expressive voice** adds a few required steps so money is never spent on a half-prepared book (Part 3).
+- **A paid or expressive voice** adds a few required steps so money, or days of rendering, are never spent on a
+  half-prepared book (Part 3). That covers ElevenLabs, Qwen3-TTS and Breeze TTS 2, the open model that makes voices
+  from a written description.
 
 You need macOS on Apple Silicon for the local voices, Python 3.11 or 3.12, `ffmpeg`, and to be comfortable in a terminal.
 Use it on books you own, without DRM. Nothing here removes DRM.
@@ -190,7 +192,7 @@ re-rendered from this file without redoing any of the reading work.
 
 ---
 
-## Part 3: paid and expressive voices (ElevenLabs, Qwen3-TTS)
+## Part 3: paid and expressive voices (ElevenLabs, Qwen3-TTS, Breeze TTS 2)
 
 Any book can be rendered with another backend by setting `backend` in `book.json`, or for one run with
 `AUDIOBOOK_BACKEND=elevenlabs`. Single characters can also be sent elsewhere: add `"backend": "elevenlabs"` to one
@@ -200,7 +202,8 @@ These backends accept delivery directions, so there is one more agent step:
 
 - **Tag pass.** `pipeline/tag_prompt.md`, one agent per chapter, writes `scripts/<unit>.tags.json`, for example
   `{"tags": {"7": "[sleepy]", "40": "[whispers]"}}`. Only lines where the text signals a delivery get a tag, about one in
-  five. ElevenLabs v4 reads them as audio tags; Qwen3-TTS takes them as its style instruction. Kokoro ignores them.
+  five. ElevenLabs v4 reads them as audio tags; Qwen3-TTS and Breeze take them as a style instruction. Kokoro ignores
+  them.
 - **Voices for that backend** go in `cast.json` under `backends.<name>`, in that provider's own voice ids.
 
 For a paid backend, the build refuses to start until the book is fully prepared. Run the check on its own with:
@@ -214,18 +217,47 @@ It wants quotes split, a speaker for every quote, the tag pass done, a voice for
 (or a written reason to leave them to the narrator), and a narrator audition you approved, recorded under
 `backends.<name>.audition.approved`. Use `AUDIOBOOK_MAX_CHUNKS` to render a small, cheap sample first.
 
+### Breeze TTS 2: a full cast at home
+
+Breeze costs no money, but it is slow (about half realtime on a Mac), so the same care applies: a ten-hour book is
+about twenty hours of rendering, and nobody wants to find out on day two that the narrator was the wrong choice.
+
+It has no fixed list of voices. You write a description of each one, and the model makes it:
+
+1. **Describe** each voice in `<book-dir>/breeze_voices.json`: a sentence or two on age, origin and manner, plus about
+   ten seconds of your own words for it to speak.
+2. **Design** a few takes of each with `breeze_design.py` and listen. Each seed gives a different voice.
+3. **Keep one clip per voice** and point the entry at it. From then on every line is cloned from that clip. This
+   matters: a description alone gives a slightly different voice on every line.
+4. **Clone a short stretch** from the narrator's clip and listen across the joins before committing to it.
+5. **Render** with `breeze_run.py`, which works through the book unattended, checks every passage with Whisper,
+   re-renders the doubtful ones once, and can be paused whenever you need the Mac's memory back.
+
+A book with a narrator and 35 quoted voices was made this way, and a novel with about 100 voices is in progress. The
+narrator of the first one was rendered on a rented GPU and the rest at home; the two mix freely, because a chunk's
+name does not depend on where it was rendered. [BREEZE-MAC.md](BREEZE-MAC.md) covers the Mac, including what the check
+does and does not catch, and [COLAB.md](COLAB.md) covers Google Colab, including what went wrong on a whole-book run.
+
+Breeze's license is non-commercial, for the audio as well as the weights. Private listening copies are fine.
+
 Things learned the expensive way:
 
 - **Content rules apply to fiction.** ElevenLabs refuses some violent or sexual passages, and not consistently. The
   backend retries a refused chunk sentence by sentence, then reads what is still refused with the speaker's Kokoro voice
   and logs it. Read the provider's policy before sending a book with mature scenes, above all scenes involving minors.
   Such a book is better kept on local models from the start.
-- **Autoregressive models wander.** Qwen3-TTS sometimes skips, repeats or invents a few words. After a render, run
-  `verify.py`, which transcribes every chunk with whisper and compares it with the text. `--reroll` deletes the flagged
-  chunks so the next build renders them again. Kokoro does not have this problem.
-- **Where each voice is good.** In our use Kokoro is a steady narrator and costs nothing. Qwen3-TTS was better for
-  emotional secondary characters than for narration, where it stressed the wrong words. ElevenLabs v4 was the best and
-  the only one that costs money. A mixed cast, local narrator plus a few paid voices, gets most of the benefit.
+- **Autoregressive models wander.** Qwen3-TTS and Breeze sometimes skip, repeat or invent a few words. After a render,
+  run `verify.py`, which transcribes every chunk with whisper and compares it with the text. `--reroll` deletes the
+  flagged chunks so the next build renders them again. Kokoro does not have this problem.
+- **The check is a filter, not a verdict.** Whisper is unreliable on lines of four words or fewer, and it spells names
+  and foreign words its own way. On a 2,759-passage book, 50 passages were still flagged after a re-render; 43 of them
+  were lines of four words or fewer, and of the other seven, heard by a person, one was really wrong. Listen to the
+  longer flagged passages and leave the short ones unless you hear a problem.
+- **Where each voice is good.** In our use Kokoro is a steady narrator, costs nothing and is fast. Qwen3-TTS was
+  better for emotional secondary characters than for narration, where it stressed the wrong words. Breeze TTS 2 is
+  also free and gives as many distinct voices as you can describe, but it renders about thirty times slower than Kokoro
+  on the same Mac. ElevenLabs v4 was the best and the only one that costs money. A mixed cast, local narrator plus a
+  few paid voices, gets most of the benefit.
 
 ---
 
@@ -287,6 +319,18 @@ the narrator do the rest with a delivery tag.
 **Essay collections get one narrator per author.** A unit in `book.json` can name its own `narrator` from the cast, so a
 book of essays by different people does not sound like one person wrote it all.
 
+**A big model does not need a live backend.** Breeze was first run on a rented GPU, and a Colab GPU cannot be called
+from your own machine without a tunnel, which Colab forbids. Because every chunk is a file named by its content, the
+uncached chunks can be exported as a job, rendered anywhere, and dropped into the cache. The build never knows the
+difference, and one book can mix machines.
+
+**A designed voice is made once, then cloned.** The first Breeze chapter changed accent between one line and the next,
+with the same description and the same seed. Keeping one ten-second clip per voice and cloning every line from it
+fixed that, and it held for a whole book.
+
+**A second build never takes the first one's file name.** A re-render of a book in another model is written as
+`"<Title> (Breeze).m4b"`, so the older audiobook stays there to compare with and to fall back on.
+
 **The `.m4b` is written with ffmpeg's `ipod` muxer, not `mp4`.** That gives the file Apple's audio-file brand. macOS
 also labels every `.m4b` as protected, so to play one in QuickTime, rename a copy to `.m4a`.
 
@@ -298,7 +342,9 @@ also labels every `.m4b` as protected, so to play one in QuickTime, rename a cop
 - Judging the `coverage.py` and `extract.py` output.
 - Speaker attribution and the tag pass. The repo ships the prompts, not a program that calls a model.
 - Choosing voices and writing pronunciations.
-- Auditions for paid backends. `audition.py` covers Kokoro only.
+- Auditions for paid backends. `audition.py` covers Kokoro only. `breeze_design.py` makes the takes for Breeze, but
+  writing the descriptions and choosing between takes is yours.
+- Listening. The checks narrow a book down to a handful of passages worth hearing; they do not replace hearing them.
 - Anything book-specific in `storyteller/` and `pipeline/augment/`: those scripts are worked examples for particular
   publishers' markup and say so at the top.
 
@@ -311,5 +357,11 @@ also labels every `.m4b` as protected, so to play one in QuickTime, rename a cop
 5. Check label collisions and spelling across chapters, then run `build.py cast`.
 6. Stop and let the person choose the narrator and main voices from `audition.py` output. Do not choose for them.
 7. Before any paid render: run `preflight` and `plan`, tell the person the cost, and wait for a yes.
-8. Never commit, upload or share anything under `books/`, or any audiobook built from it. It is copyrighted text and
-   audio, made for the person's own use.
+8. Before any slow or metered render (Breeze on a Mac, a rented GPU): send short samples and wait for the person to
+   choose a voice. Do not render a chapter to audition a voice. Say what the run will cost in hours or compute units.
+9. On a rented GPU, follow the account rules in [COLAB.md](COLAB.md) to the letter: the person's Google account is
+   worth more than the book. Release the machine when the job ends, and never while you wait for an answer.
+10. Report check results as counts, and ask the person to listen to the few passages that stay flagged. Do not paste
+    book text into the conversation to show what was flagged.
+11. Never commit, upload or share anything under `books/`, or any audiobook built from it. It is copyrighted text and
+    audio, made for the person's own use.

@@ -7,20 +7,29 @@ whole book with a full cast can be rendered at home, with nothing sent anywhere.
 The same backend also renders on a rented GPU ([COLAB.md](COLAB.md)). Chunk ids do not depend on where a chunk was
 rendered, so one book can mix the two.
 
-Status: December 2026, one machine (M3 Pro, 18 GB). One 15-minute chapter was rendered, checked and listened to; a
-long novel with about 100 voices is rendering as this is written. Treat the numbers as one measurement.
+Status: December 2026, one machine (M3 Pro, 18 GB), two books.
+
+- **A seven-hour non-fiction book, finished.** 2,759 passages in 36 voices: a narrator and 35 people the book quotes.
+  The narrator was rendered on Colab; the 35 voices were designed, checked and rendered on the Mac. The book was then
+  checked with Whisper, the doubtful passages were listened to, and it was aligned as a Storyteller read-along.
+- **A long novel, in progress.** 26 units, about 22,000 passages, about 100 voices. The first six units (about 3,000
+  passages, twelve hours of rendering) are done as this is written.
+
+Treat the numbers as one machine's measurements.
 
 ## What to expect
 
 | | Measured on an M3 Pro, 18 GB |
 |---|---|
 | Model | `mlx-community/Breeze-TTS-2-mlx`, the full weights, a 7.1 GB download |
-| Speed | about 0.5× realtime: 15.1 minutes of audio took 28.9 minutes |
+| Speed | about 0.5× realtime, and it stayed there chapter after chapter: a 98-minute chapter took about three hours |
 | Memory | about 11 GB at the peak, flat over a chapter. Close other heavy apps on an 18 GB machine |
-| A 10-hour book | about 20 hours of rendering |
+| A 10-hour book | about 20 hours of rendering, plus the time it is paused |
 | Network | none after the download. The backend sets `HF_HUB_OFFLINE` once the weights are on disk |
+| Reading pace | slower than Kokoro: the same book is 5.7 hours in Kokoro and 7.0 hours in Breeze |
 
-Only one copy of the model fits in 18 GB, so render one thing at a time.
+Only one copy of the model fits in 18 GB, so render one thing at a time. That includes a single passage you want to
+redo while a book is rendering: pause the book first.
 
 ## Set up
 
@@ -110,20 +119,71 @@ another seed, and checks again. Then it builds `"<Title> (Breeze).m4b"`, never t
 overwrite another build of the same book.
 
 - **Pause:** `touch <book-dir>/breeze-run.pause`. The render process exits within about 20 seconds and frees its memory.
-  Delete the file to resume. Finished chunks are kept either way.
+  Delete the file to resume. Finished chunks are kept either way. On a Mac that is also used for work this gets used
+  several times a day, and it has not lost a passage yet.
 - **Progress:** `<book-dir>/build-breeze.log`, and `breeze-run.json` with minutes and flagged chunks per unit.
 - **Order:** `--first ch08` renders that unit first, so there is a chapter to listen to early.
 - **Notifications:** with `NTFY_URL` or the Home Assistant variables set (see the README), it sends one when the first
   unit is ready and one at the end.
 - After a restart of the Mac, start it again. It skips what is done.
 
+## What the check finds
+
+`breeze_run.py` checks every passage with Whisper, re-renders the flagged ones once with another seed, and records what
+is still flagged in `breeze-run.json`. On the two books so far:
+
+| | Non-fiction, whole book | Novel, first six units |
+|---|---|---|
+| Passages | 2,759 | 2,955 |
+| Flagged on the first pass | 75 (2.7%) | 242 (8.2%) |
+| Still flagged after one re-render | 50 | 177 |
+| Of those, four words or fewer | 43 | 154 |
+
+Most of what stays flagged is not a fault. A third of the novel's passages are lines of four words or fewer, and
+Whisper has little to go on with a line that short. It also spells a name, or a word from another language, differently
+from the book, which counts as a mismatch.
+
+So do not re-render everything on the list. Listen to the flagged passages longer than four words. In the finished
+book there were seven: six were names from other languages, read correctly, and one was cut short (seven words in about
+a second). That one was re-rendered with a third seed and passed. Listening to all seven took a few minutes.
+
+To redo one passage, find its id in `plan.json` in the unit's cache folder
+(`~/AudiobookCache/<book-id>/breeze/out/<unit>/`), move that `.wav` out of the folder, and render the unit again. Only
+the missing passage is rendered:
+
+```bash
+touch <other-book-dir>/breeze-run.pause       # if another book is rendering: one model at a time
+AUDIOBOOK_BACKEND=breeze BREEZE_SEED=11 python pipeline/build.py <book-dir> synth ch08
+AUDIOBOOK_BACKEND=breeze python pipeline/build.py <book-dir> assemble ch08
+AUDIOBOOK_BACKEND=breeze python pipeline/verify.py <book-dir> ch08
+python pipeline/breeze_run.py <book-dir> --always    # skips the finished units and rebuilds "<Title> (Breeze).m4b"
+```
+
+Do not use `build.py <book-dir> book` for the last step: it writes the default file name, which another build of the
+same book may own.
+
+## Mixing Colab and the Mac in one book
+
+The finished book's narrator (2,227 passages) came from a Colab GPU and the other 532 passages from the Mac. A chunk's
+id depends on its text and voice, not on where it was rendered, so the build cannot tell them apart and nothing was
+rendered twice. Splitting a book this way works well: one voice with most of the lines goes to the faster machine, and
+the cast, the re-renders and the single-passage fixes stay at home, where they cost nothing and no session can end
+under them.
+
+## As a read-along
+
+The finished book was aligned in [Storyteller](https://storyteller-platform.dev/) against the same EPUB as an earlier
+Kokoro build of it. Both aligned 99.8% of their audio. Breeze matched 2,531 of 2,621 sentences and Kokoro 2,506 of
+2,613, so a slower, more acted reading did not make alignment harder.
+
 ## Known limits
 
 - English and Chinese only.
-- The Whisper check catches wrong or missing words. It does not catch a stray noise between words: in the test chapter
-  one passage had a short mouth noise that no measurement picked out. Re-render that chunk with another seed
-  (`BREEZE_SEED=7`) when you hear one.
-- Whisper flags names and words from other languages that were in fact spoken correctly. Listen before re-rendering.
+- The Whisper check catches wrong or missing words. It does not catch a stray noise between words: in the first chapter
+  rendered, one passage had a short mouth noise that no measurement picked out. Re-render that chunk with another seed
+  when you hear one.
+- Whisper flags names and words from other languages that were in fact spoken correctly, and it is unreliable on very
+  short lines (see above). Listen before re-rendering.
 - Text in parentheses can be read as a vocal event: Breeze treats `(sigh)` and `(laugh)` as sounds.
 - Speed in `cast.json` is ignored.
 

@@ -17,6 +17,32 @@ advice.
 **New here?** Read the [walkthrough](docs/WALKTHROUGH.md): every step in order, which ones a script does and which need
 you or an AI agent, and why the pipeline is built the way it is.
 
+## About
+
+One reader and an AI coding agent (Claude Code) built this, a book at a time, and it is published as it is used: a
+working toolkit with its notes, not a product. Nothing here is a benchmark. Every number in the docs is something
+that happened on one Mac (an M3 Pro with 18 GB) or one rented GPU, and the docs say which.
+
+Where it stands in December 2026:
+
+- **Kokoro** is the default and the workhorse: about twenty books, from single-narrator essays to novels with casts of
+  thirty or more. A ten-hour book renders in under an hour.
+- **ElevenLabs v4** has re-rendered several of those books with full casts, including a 29-hour novel. It is the best
+  and the only one that costs money, and the build refuses to spend any until a book is fully prepared.
+- **Qwen3-TTS** made one short book and is otherwise used for single expressive characters.
+- **Breeze TTS 2** is the newest: an open model that makes each voice from a written description. One seven-hour book
+  with 36 voices is finished, its narrator rendered on a Colab GPU and its cast on the Mac. A long novel with about 100
+  voices is rendering at home. See [docs/BREEZE-MAC.md](docs/BREEZE-MAC.md) and [docs/COLAB.md](docs/COLAB.md).
+- **Read-alongs:** about eighty books are aligned in Storyteller, bought audiobooks and home-made ones, and the hard
+  cases are what the `storyteller/` scripts came from. The Breeze book aligned as well as its Kokoro build (99.8% of the
+  audio).
+- **Not done yet:** a whole-book render through Google's Colab CLI, more than one voice in a Colab job, and any language
+  other than English.
+
+The docs include the failures, because those are the useful part: the overnight Colab run that could not get its audio
+out of a browser tab, the voice that changed accent between lines, and the check that left fifty passages flagged,
+nearly all of them false alarms.
+
 ## What it does
 
 - **Reads the EPUB properly.** You give each book a small config file, `book.json`, saying which spine files are chapters, how
@@ -27,6 +53,8 @@ you or an AI agent, and why the pipeline is built the way it is.
   `pipeline/attrib_prompt.md`) only says *who* speaks quote *n*, never repeats the text, so no words can be dropped or
   invented. `build.py cast` assigns voices by gender, and you hand-pick the main characters. `audition.py` renders one line in
   every candidate Kokoro voice so you can choose by ear (run `export_script.py` first: `audition.py` reads the master script it writes).
+  With Breeze TTS 2 there is no list to choose from: you describe each voice in a sentence or two, `breeze_design.py`
+  makes a few takes, and every line is then cloned from the take you keep.
 - **Pronunciation.** Per-book `lexicon.json`: word → IPA, passed inline to Kokoro's phonemizer (misaki) as `[Word](/ipa/)`.
   Changing an entry re-renders only the chunks that contain that word.
 - **Text cleanup for speech.** Dates, spaced ellipses, `&`, epigraph dashes and Spanish honorifics (misaki reads "Sr" as
@@ -36,7 +64,8 @@ you or an AI agent, and why the pipeline is built the way it is.
   same speaker 0.30 s, speaker change 0.40 s, paragraph 0.80 s, section break 1.4 s, heading 1.5 s, end of chapter 2.0 s.
 - **Catches bad chunks automatically.** Each chunk's length is checked against its character count (1/40 to 1/5.5 seconds per
   character), so truncated, runaway and silent chunks get re-rendered. `verify.py` transcribes chunks with whisper and flags
-  ones that skip, repeat or wander, which matters for autoregressive models.
+  ones that skip, repeat or wander, which matters for autoregressive models. It narrows a book down to a few passages
+  worth hearing; on very short lines and foreign names most of its flags are false alarms.
 - **Resumable and re-renderable.** One WAV per chunk, cached by content hash, so a crash or a changed line re-renders only
   what changed. `export_script.py` writes a model-independent record of the whole reading (text, speakers, pauses, lexicon),
   so when a better TTS model comes out the book can be re-rendered without redoing any of the reading work.
@@ -48,13 +77,17 @@ you or an AI agent, and why the pipeline is built the way it is.
 | `kokoro` | Apple Silicon (mlx-audio) | Default. Kokoro-82M, about 15× realtime on an M-series Mac. Voice blends like `am_onyx:0.7,bm_george:0.3` |
 | `qwen3tts` | Apple Silicon (mlx-audio) | Qwen3-TTS CustomVoice. Slow (0.3–1× realtime) but takes a per-line delivery style |
 | `elevenlabs` | API (paid) | `eleven_v4`. Needs `ELEVENLABS_API_KEY`. Moderation refusals fall back to Kokoro sentence by sentence |
-| `breeze` | Apple Silicon (mlx-audio), or a cloud GPU | Breeze TTS 2, 3B. Voices designed from a description, then cloned; takes a per-line delivery style. About 0.5× realtime on a Mac ([docs/BREEZE-MAC.md](docs/BREEZE-MAC.md)), about 1× as a batch job on a Colab L4 ([docs/COLAB.md](docs/COLAB.md)). Non-commercial license |
+| `breeze` | Apple Silicon (mlx-audio), or a cloud GPU | Breeze TTS 2, 3B. Voices designed from a description, then cloned; takes a per-line delivery style. About 0.5× realtime on a Mac, with a runner that renders, checks and re-renders a whole book unattended and can be paused ([docs/BREEZE-MAC.md](docs/BREEZE-MAC.md)); about 1× as a batch job on a Colab L4 ([docs/COLAB.md](docs/COLAB.md)). Non-commercial license |
 
 Any speaker can be routed to a different backend (for example, a Kokoro book with one character on ElevenLabs). A new model
 is one file in `pipeline/backends/` exposing `Backend.sr` and `Backend.tts(text, voice, speed)`.
 
 A model that is too big or too slow for the Mac does not need a live backend. `breeze` shows the pattern: export the
-uncached chunks, render them wherever there is a GPU, and import the audio into the cache.
+uncached chunks, render them wherever there is a GPU, and import the audio into the cache. One finished book was made
+both ways at once, its narrator on a Colab GPU and its other 35 voices on the Mac.
+
+A second build of a book in another model is written under its own name (`"<Title> (Breeze).m4b"`), so it never
+replaces the first.
 
 Hard-won notes:
 - mlx-audio leaks memory unless `mx.clear_cache()` runs after every generate (13 GB after 900 chunks). The backend does it,
@@ -158,6 +191,8 @@ and please do not attach book text or audio from a copyrighted book.
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and its [misaki](https://github.com/hexgrad/misaki) phonemizer
 - [mlx-audio](https://github.com/Blaizzy/mlx-audio) for running Kokoro, Qwen3-TTS and Breeze TTS 2 on Apple Silicon
+- [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) (BreezeBlue Research and Non-Commercial License, which
+  also covers the audio made with it)
 - [Storyteller](https://gitlab.com/storyteller-platform/storyteller) (MIT). The scripts in `storyteller/` reimplement its
   published alignment logic in Python to predict its results; no Storyteller code is included.
 
