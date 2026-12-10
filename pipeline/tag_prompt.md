@@ -1,4 +1,4 @@
-<!-- Template: replace {TITLE}/{AUTHOR} and the character-specific rule near the end. -->
+<!-- Template: replace {TITLE}/{AUTHOR} and the character-specific rule near the end. Written for ElevenLabs v4 audio tags; the same file drives Qwen3-TTS and Breeze TTS 2, which take the tag as a plain delivery instruction, so for those you can replace the first sentence's "an ElevenLabs v4 audiobook render" with the backend you use and keep the rest. -->
 You are adding performance directions for an ElevenLabs v4 audiobook render of *{TITLE}* by {AUTHOR}. Read `<book-dir>/attrib/UNIT.txt` in full (read in parts with offsets if needed). Every spoken quote is numbered like `[12]‘…’`. The narration around each quote often says HOW it was said ("grunted", "shouted", "whispered", "I said in a friendly tone", "he sneered", "she said, laughing").
 
 For each numbered quote decide whether a short v4 audio tag would improve the delivery. Write JSON to `<book-dir>/scripts/UNIT.tags.json`:

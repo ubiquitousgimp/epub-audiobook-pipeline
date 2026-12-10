@@ -35,7 +35,9 @@ Where it stands in December 2026:
   voices is rendering at home. See [docs/BREEZE-MAC.md](docs/BREEZE-MAC.md) and [docs/COLAB.md](docs/COLAB.md).
 - **Read-alongs:** about eighty books are aligned in Storyteller, bought audiobooks and home-made ones, and the hard
   cases are what the `storyteller/` scripts came from. The Breeze book aligned as well as its Kokoro build (99.8% of the
-  audio).
+  audio). All of that is on Storyteller v2. Nine of the hardest books were re-run on the v3 beta's new aligner in
+  December 2026: roughly ten times faster, as good or better on seven, worse on one and unable to align one
+  ([docs/STORYTELLER-V3.md](docs/STORYTELLER-V3.md)).
 - **Not done yet:** a whole-book render through Google's Colab CLI, more than one voice in a Colab job, and any language
   other than English.
 
@@ -113,10 +115,11 @@ render would cost before anything is spent.
 ## Quick start
 
 Requirements: macOS on Apple Silicon for the local backends, Python 3.11 or 3.12 (the misaki phonemizer does not install
-on 3.13 or later), `ffmpeg` on `PATH`.
+on 3.13 or later), `ffmpeg` on `PATH`. Name the Python version when you make the environment: a bare `python3` is often
+a newer one. The first render downloads the Kokoro weights (about 340 MB) and a small spaCy language model.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 mkdir -p books/my-book && cp ~/Books/my-book.epub books/my-book/
 cp examples/book.json books/my-book/book.json      # then edit it (see below)
 .venv/bin/python pipeline/extract.py books/my-book   # check the per-chapter counts it prints
@@ -129,9 +132,37 @@ The finished book lands in `books/my-book/<Title>.m4b`. `books/` is ignored by g
 **Writing `book.json`:** `unzip -l` the EPUB and look at one chapter's HTML. List the chapter files as `units` (each with an
 `id` and `href`), set `dialogue` to the book's quote marks (or `null` for a single-voice book), and say how headings
 (`heading.tags`, `number_class`) and section breaks (`section.break_classes`) are marked. `examples/book.json` is a filled-in
-example. `extract.py` also supports `skip_classes`, `strip_selectors`, `strip_regex`, `table_cells` and per-unit `split`,
-`prepend`/`append` and `spoken_before` for unusual books. Numeric dates are read month first (`09/22/14` is September 22nd,
-2014); set `"date_order": "dmy"` for a book that writes the day first (`2/5/92` is then May 2nd, 1992).
+example. Numeric dates are read month first (`09/22/14` is September 22nd, 2014); set `"date_order": "dmy"` for a book
+that writes the day first (`2/5/92` is then May 2nd, 1992).
+
+**Check the `breaks=` count** that `extract.py` prints for each chapter. Publishers mark scene breaks in many ways, and a
+break the config does not describe is dropped without an error: the book still reads, but scenes run together with no
+pause. A line of asterisks is always a break. The other ways, all under `section`:
+
+| Setting | A break is |
+|---|---|
+| `break_classes` | an element with one of these classes (an ornament, a spacer paragraph) |
+| `break_empty_classes`, `break_empty_run` | a run of empty paragraphs with one of these classes (three in a row unless you set the run length) |
+| `first_para_class` | the gap before a paragraph with this class, for books that only style the first paragraph after a break |
+| `break_text_regex` | a paragraph whose whole text matches (`"§"`, `"\\d+"`) |
+| `numbered_paras` | a paragraph that is only a number and a full stop |
+
+Other options for unusual books:
+
+- Leaving things out: `skip_classes` (whole elements), `strip_selectors` (CSS selectors, for example `sup` for note
+  markers), `strip_text` and `strip_regex` (pieces of text), `section.stop_text_regex` (drop the rest of a chapter from
+  a matching paragraph on).
+- Fixing how text is read: `lowercase_selectors` (small-caps openings stored in capitals), `dropcap_selectors` (a drop
+  cap split from the rest of its word), `say` (plain-text replacements, applied by the build).
+- Kinds of paragraph: `section.subhead_classes` (headings inside a chapter), `dialogue_classes` (a paragraph that is
+  speech without quote marks), `block_classes` and `block_ancestors` (block quotations, which can have a `Block` voice
+  of their own in `cast.json`), `section.table_cells` (read every table cell, not only wordy tables).
+- Headings: `heading.title_class`, `subtitle_class`, `number_class`, `split_regex`.
+- Per unit: `split` (several pieces in one file), `prepend`/`append` (extra pages such as an epigraph), `spoken_before`,
+  `title`, `number`, `chapter_label`, `narrator`.
+
+`extract.py` also prints `unclosed-quotes=` when a paragraph opens a quote and never closes it. That is normal for a
+quotation that runs over several paragraphs, and worth a look otherwise.
 
 **Terms in quotation marks.** Anything inside the book's quote marks is treated as a line of speech and rendered as a clip
 of its own, with a short pause before and after. That is right for dialogue and wrong for an author who puts single words
@@ -156,7 +187,7 @@ Optional settings (environment variables):
 - `AUDIOBOOK_CACHE`: chunk cache folder (default `~/AudiobookCache`)
 - `NTFY_URL`, or `HA_URL` + `HA_TOKEN` + `HA_NOTIFY`: phone notification when a build finishes
 - `AUDIOBOOK_POST_BUILD`: a command to run after each build
-- `WHISPER_URL`: an OpenAI-compatible transcription endpoint for `verify.py`
+- `WHISPER_URL`: an OpenAI-compatible transcription endpoint for `verify.py` (default `http://127.0.0.1:8765/audio/transcriptions`). whisper.cpp's server is one: `whisper-server -m <model.bin> --port 8765 --inference-path /audio/transcriptions`
 - `AUDIOBOOK_BACKEND`: render with a different backend than the one in `book.json`
 - `AUDIOBOOK_WORKERS`, `AUDIOBOOK_MAX_CHUNKS`: parallel requests, and a cap on chunks per run (useful for a cheap test)
 - `ELEVENLABS_MODEL`, `QWEN3_TTS_MODEL`, `BREEZE_MLX_MODEL`: override a backend's model
@@ -170,16 +201,18 @@ so expect to adjust its patterns).
 
 ## Storyteller toolkit (`storyteller/`)
 
-| Script | What it does |
-|---|---|
-| `audit.py` | Lists every read-along by aligned-audio %, unaligned tracks and `not-found` chapters, from Storyteller's `report.json` files |
-| `findboundaries.py` | Offline reimplementation of Storyteller's chapter-placement test (5-word n-gram votes, 1,000-word bins, 50% / 20% cut-offs). Predicts which chapters will fail before you queue |
-| `tcheck.py` | Compares each chapter's start and end anchors and body with a captured transcript |
-| `zwsp.py`, `zwsp_phrase.py` | Insert invisible U+200B into numbers or an over-repeated phrase, so they stop spreading Storyteller's votes |
-| `alignment_edition.py` | Builds an "alignment edition" of an EPUB: strips endnote markers, hidden page numbers and unread figures, and adds hidden sentence breaks to run-on prose |
-| `footnotes_inline.py` | Turns end-of-section footnotes into same-file `noteref`/`aside` pairs, so Storyteller reads them where the narrator does |
+| Script | For | What it does |
+|---|---|---|
+| `audit.py` | v2 | Lists every read-along by aligned-audio %, unaligned tracks and `not-found` chapters, from Storyteller's `report.json` files |
+| `findboundaries.py` | v2 | Offline reimplementation of Storyteller v2's chapter-placement test (5-word n-gram votes, 1,000-word bins, 50% / 20% cut-offs). Predicts which chapters will fail before you queue |
+| `tcheck.py` | v2 | Compares each chapter's start and end anchors and body with a captured transcript |
+| `zwsp.py`, `zwsp_phrase.py` | v2 | Insert invisible U+200B into numbers or an over-repeated phrase, so they stop spreading v2's votes. v3 does not need them |
+| `alignment_edition.py` | v2 and v3 | Builds an "alignment edition" of an EPUB: strips endnote markers, hidden page numbers and unread figures, and adds hidden sentence breaks to run-on prose. On v3 the hidden breaks still help; the stripping is optional |
+| `footnotes_inline.py` | v2 and v3 | Turns end-of-section footnotes into same-file `noteref`/`aside` pairs, so Storyteller reads them where the narrator does |
+| `v3.py` | v3 beta | Adds a book, starts an alignment, lists jobs and prints a book's alignment report through the v3 API |
 
-The *why* behind each one is in [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md).
+The *why* behind each one is in [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md), and the v3 test and setup
+are in [docs/STORYTELLER-V3.md](docs/STORYTELLER-V3.md).
 
 ## Feedback
 
@@ -194,7 +227,7 @@ and please do not attach book text or audio from a copyrighted book.
 - [Breeze TTS 2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) (BreezeBlue Research and Non-Commercial License, which
   also covers the audio made with it)
 - [Storyteller](https://gitlab.com/storyteller-platform/storyteller) (MIT). The scripts in `storyteller/` reimplement its
-  published alignment logic in Python to predict its results; no Storyteller code is included.
+  published v2 alignment logic in Python to predict its results; no Storyteller code is included.
 
 ## License
 

@@ -8,5 +8,6 @@ certifi
 # Local TTS backends (Apple Silicon):
 mlx>=0.30
 mlx-audio>=0.5.8
-misaki>=0.9.4
+misaki[en]>=0.9.4      # the [en] extra brings spaCy, which Kokoro's English phonemizer needs
 # ffmpeg/ffprobe must be on PATH.
+# The first render downloads the Kokoro weights (about 340 MB, from Hugging Face) and a small spaCy English model.

@@ -230,7 +230,7 @@ if __name__ == "__main__":
     book = Path(sys.argv[1]).resolve(); only = sys.argv[2:]
     cfg = json.load(open(book / "book.json"))
     (book / "text").mkdir(exist_ok=True); (book / "attrib").mkdir(exist_ok=True)
-    expanded = []
+    expanded = []; tot_breaks = tot_paras = 0
     with zipfile.ZipFile(book / cfg["epub"]) as zf:
         for u in cfg["units"]:
             docs = list(split_file_units(zf, u, cfg)) if u.get("split") else [extract_unit(zf, u, cfg)]
@@ -241,5 +241,11 @@ if __name__ == "__main__":
                 txt, nq = write_attrib(doc)
                 (book / "attrib" / f"{doc['unit']}.txt").write_text(txt)
                 chars = sum(len(p.get("text", "")) for p in doc["paras"])
-                print(f"{doc['unit']:9s} {doc['number']:10s} {doc['title'][:36]:36s} paras={sum(p['kind']=='para' for p in doc['paras']):4d} chars={chars:6d} quotes={nq:4d}")
+                nb = sum(p["kind"] == "break" for p in doc["paras"]); nu = sum(bool(p.get("unclosed")) for p in doc["paras"])
+                tot_breaks += nb; tot_paras += len(doc["paras"])
+                print(f"{doc['unit']:9s} {doc['number']:10s} {doc['title'][:36]:36s} paras={sum(p['kind']=='para' for p in doc['paras']):4d} chars={chars:6d} quotes={nq:4d} breaks={nb:3d}"
+                      + (f" unclosed-quotes={nu}" if nu else ""))
+    if tot_paras >= 100 and tot_breaks == 0:
+        print("note: no section breaks found in any chapter. If the book has scene breaks, they are marked in a way book.json does not\n"
+              "      describe yet (section.break_classes, break_empty_classes, first_para_class, break_text_regex: see the README).")
     (book / "units.json").write_text(json.dumps(expanded, ensure_ascii=False, indent=1))

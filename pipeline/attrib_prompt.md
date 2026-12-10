@@ -1,5 +1,5 @@
-<!-- Template: replace {TITLE}, {AUTHOR}, the narrator line and the character list with this book's details, then give one copy per chapter to an agent. -->
-You are doing speaker attribution for a multi-voice audiobook of the novel *{TITLE}* by {AUTHOR}. Read the file `<book-dir>/attrib/UNIT.txt` in full (it is 30k–80k characters; read it in parts with offsets if needed, but you must read every line).
+<!-- Template: replace {TITLE}, {AUTHOR}, the narrator line and the character list with this book's details (say "book" or "memoir" instead of "novel" if that fits better), save your filled-in copy in the book's folder (for example books/<id>/attrib_prompt.md, which git ignores), then give one copy per chapter to an agent with UNIT replaced by the chapter's id. -->
+You are doing speaker attribution for a multi-voice audiobook of the novel *{TITLE}* by {AUTHOR}. Read the file `<book-dir>/attrib/UNIT.txt` in full (it is usually 30k–100k characters; read it in parts with offsets if needed, but you must read every line).
 
 In that file every spoken quote is numbered like `[12]‘…’`. Your job: decide WHO SPEAKS each numbered quote, and write the answer as JSON to `<book-dir>/scripts/UNIT.json`.
 

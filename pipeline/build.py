@@ -230,7 +230,8 @@ def plan_unit(book, unit):
     sp = load_script(book, unit)
     speakers = sp.get("speakers", {}); tags = sp.get("tags", {})          # tags are applied only to chunks whose backend is in TAGGED
     ptags = sp.get("para_tags", {})      # narration delivery tags keyed by paragraph index (diaries, essays): every chunk of that paragraph carries it
-    if not sp_path.exists() and book.cfg.get("dialogue"): log.warning(f"{unit}: no scripts/{unit}.json; all dialogue -> narrator")
+    if not sp_path.exists() and book.cfg.get("dialogue") and any(s[0] == "d" for p in doc["paras"] for s in p.get("spans", [])):
+        log.warning(f"{unit}: no scripts/{unit}.json; all dialogue -> narrator")
     nar = resolve(book, ucfg.get("narrator", "narrator"), cast)   # book.json unit "narrator": a cast label (e.g. per narrative strand)
     chunks = []
     say = book.cfg.get("say", {})          # book-level spoken substitutions (hashtags, odd numbers, names the model can't read)
@@ -272,7 +273,7 @@ def plan_unit(book, unit):
             if k == "d":
                 qn = q; spk = speakers.get(str(qn), "unknown" if speakers else "-")
                 v = resolve(book, spk, cast); v["_name"] = spk
-            elif k == "e":          # endnote read after its sentence (books/<id>/inject_notes.py), in the cast's "Notes" voice
+            elif k == "e":          # endnote read after its sentence, in the cast's "Notes" voice (a per-book script adds these spans to text/<unit>.json; docs/ENDNOTES.md has the rules)
                 v = resolve(book, "Notes", cast); v["_name"] = "Notes"
             elif p.get("block") and "Block" in cast["voices"]:
                 v = resolve(book, "Block", cast); v["_name"] = "Block"       # block quotation read in the "record" voice

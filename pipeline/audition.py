@@ -29,4 +29,4 @@ for spk in speakers:
                   build.normalize(build.trim(be.tts(book.apply_lexicon(line), v, 1.0), sr)), np.zeros(int(0.9 * sr), np.float32)]
     wav = book.dir / "audition" / f"{spk}.wav"; sf.write(wav, np.concatenate(parts), sr, subtype="PCM_16")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "aac", "-b:a", "64k", str(wav.with_suffix(".m4a"))], check=True); wav.unlink()
-    print(f"{spk:14s} {info.get('gender','?')} {info.get('age','?'):6s} {len(cands):2d} voices  current={info.get('kokoro_voice')}  line={line[:70]!r}")
+    print(f"{spk:14s} {info.get('gender','?')} {info.get('age','?'):6s} {len(cands):2d} voices  current={info.get('kokoro_voice')}  line: {len(line)} chars")

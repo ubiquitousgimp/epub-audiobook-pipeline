@@ -45,7 +45,7 @@ Use it on books you own, without DRM. Nothing here removes DRM.
 ### 1. Describe the book: `book.json`
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt     # 3.11 or 3.12; a bare python3 is often newer
 mkdir -p books/my-book && cp ~/Books/my-book.epub books/my-book/
 cp examples/book.json books/my-book/book.json
 unzip -l books/my-book/my-book.epub        # which files are chapters?
@@ -56,7 +56,10 @@ breaks are marked. Put that into `book.json`:
 
 - `units`: the chapter files in reading order, each with an `id` and `href`. Leave out whole sections you don't want read
   (notes, index, copyright page).
-- `heading` and `section`: the tags or classes for chapter titles and scene breaks.
+- `heading` and `section`: the tags or classes for chapter titles and scene breaks. Scene breaks are marked in many
+  ways (a class, a run of empty paragraphs, only a style on the next paragraph); the README lists the setting for each.
+- A book that is one long file with no chapters is one unit. Give it a `title`, or use the unit's `split` option (it needs the class that
+  marks each piece's title) to make chapters from its headings.
 - `dialogue`: `null` for a single-voice book.
 - `backend`: `kokoro` unless you have a reason.
 
@@ -70,8 +73,9 @@ share of books, and wrong silently. A small file that states the layout makes ea
 .venv/bin/python pipeline/coverage.py books/my-book
 ```
 
-`extract.py` prints one line per chapter with its paragraph and character counts. Check that the list of chapters is what you
-expect and that no chapter is suspiciously short. `coverage.py` then lists every block of text inside a chapter that would
+`extract.py` prints one line per chapter with its paragraph, character, quote and scene-break counts. Check that the list of
+chapters is what you expect, that no chapter is suspiciously short, and that `breaks=` is not 0 for a book that has scene
+breaks: a break the config does not describe is dropped without an error. `coverage.py` then lists every block of text inside a chapter that would
 *not* be read. Fix `book.json` until nothing of substance is left in the middle of a chapter.
 
 *Why:* the rule is that everything inside a chapter is read (sidebars, lists, wordy tables), and only whole sections are
@@ -87,7 +91,8 @@ tail -f books/my-book/build.log
 
 This runs detached, keeps the Mac awake, and can be stopped and restarted at any point. The finished book is
 `books/my-book/<Title>.m4b`, with chapters, cover and tags. Kokoro renders at roughly 15 times real time, so a ten-hour
-book takes well under an hour.
+book takes well under an hour. The very first build also downloads the Kokoro weights (about 340 MB) and a small
+spaCy language model.
 
 Listen to the start of a couple of chapters. If a name is said wrong, see step 6 below, then run the same command again:
 only the changed lines are re-rendered.
@@ -98,12 +103,13 @@ only the changed lines are re-rendered.
 
 Do steps 1 and 2 as above, but set `dialogue` to the book's quote marks, for example `{"open": "“", "close": "”"}`.
 `extract.py` now splits every paragraph into narration and quotes, and writes `books/my-book/attrib/<unit>.txt`: the
-chapter text with every quote numbered, like `[12]“…”`.
+chapter text with every quote numbered, like `[12]‘…’` (always single quotes there, whatever marks the book uses).
 
 ### 4. Speaker attribution (agent step)
 
 Fill in the template `pipeline/attrib_prompt.md` once for the book (title, who the narrator is, the quote style, the main
-characters with their exact spellings). Give one copy per chapter to an agent. Each agent reads `attrib/<unit>.txt` and
+characters with their exact spellings) and save your copy in the book's folder. Give one copy per chapter to an agent,
+with `UNIT` replaced by the chapter's id. Each agent reads `attrib/<unit>.txt` and
 writes `scripts/<unit>.json`:
 
 ```json
@@ -166,7 +172,7 @@ the character's own line in ten voices back to back makes the choice quick.
 ```
 
 Word to phonemes, in the spelling used by Kokoro's phonemizer (misaki), which is close to IPA with a few letters of its
-own (`O` for the vowel in "go", `I` for the one in "my"). The build passes each entry inline, so it applies
+own (`O` for the vowel in "go", `I` for the one in "my"; the [misaki](https://github.com/hexgrad/misaki) repo lists them all). The build passes each entry inline, so it applies
 everywhere the word appears, including possessives and plurals. Changing an entry re-renders only the lines containing
 that word. For things that are not single words (hashtags, odd numbers), `book.json` has a `say` map of plain text
 replacements.
@@ -265,7 +271,8 @@ Things learned the expensive way:
 
 - **Storyteller read-alongs.** An audiobook built here reads exactly the text in the EPUB, so it usually aligns cleanly.
   For the books that do not, and for bought audiobooks, see [STORYTELLER-ALIGNMENT.md](STORYTELLER-ALIGNMENT.md) and the
-  scripts in `storyteller/`.
+  scripts in `storyteller/`. That page covers both Storyteller v2 and the v3 beta's new aligner, which need different
+  fixes; [STORYTELLER-V3.md](STORYTELLER-V3.md) has the v3 test and how to run its heavy step on a Mac.
 - **Endnotes in a bought audiobook.** Many commercial recordings skip the notes. [ENDNOTES.md](ENDNOTES.md) describes
   how to read them in a second voice and splice each one in after its sentence.
 
@@ -314,7 +321,8 @@ happen by accident.
 
 **The narrator keeps the one-liners.** Giving every two-line character their own voice sounds busy, and in essays a quote
 in the middle of a sentence should not change voice. The rule that worked: cast speakers with three or more lines, and let
-the narrator do the rest with a delivery tag.
+the narrator do the rest with a delivery tag. The paid-backend preflight enforces it. On Kokoro, `build.py cast` gives
+every speaker a pool voice instead; to hand one back to the narrator, give that speaker the narrator's voice in `cast.json`.
 
 **Essay collections get one narrator per author.** A unit in `book.json` can name its own `narrator` from the cast, so a
 book of essays by different people does not sound like one person wrote it all.
