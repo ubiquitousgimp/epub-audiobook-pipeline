@@ -60,9 +60,10 @@ re-transcription altogether.
 
 1. Queue it once and **copy `assets/<Book>/transcriptions/*.json` while it processes**. Storyteller deletes them when it's done.
 2. `audit.py <assets>` lists every read-along by aligned-audio % and `not-found` chapters (from `.storyteller/report.json`).
-   **Read the unaligned-tracks column too.** The report gives no length for a track that was not aligned at all. The
-   script measures those files with `ffprobe` when it can; when it cannot, the percentage is marked `*` and covers only
-   the tracks that were placed. That is how a book showed 99.6% here for weeks with a two-hour chapter missing.
+   **Read the unaligned-tracks column too.** The report gives no length for a track that was not aligned at all, and
+   Storyteller removes its transcoded audio when a book is done, so the percentage (marked `*`) covers only the tracks
+   that were placed. A few short unaligned tracks are usually credits. To be sure nothing bigger is missing, compare the
+   `audio_h` column with the audiobook's real length. A book showed 99.6% here for weeks with a two-hour chapter missing.
 3. `tcheck.py <epub> <transcripts>` shows whether each chapter's start and end anchors appear in the transcript, and how well
    its body matches.
 4. `findboundaries.py <epub> <transcripts>` shows whether Storyteller's vote would accept each chapter.
