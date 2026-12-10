@@ -1,5 +1,6 @@
 """Insert U+200B inside a repeated phrase's key word in an EPUB's visible text, so Storyteller's n-gram vote ignores those
-occurrences (they count as 'absent' instead of voting everywhere). Usage: zwsp_phrase.py in.epub out.epub 'regex' 'split-at'"""
+occurrences (they count as 'absent' instead of voting everywhere). Usage: zwsp_phrase.py in.epub out.epub 'regex' 'split-at'
+Storyteller v2 only: v3's CTC aligner does not need this (docs/STORYTELLER-ALIGNMENT.md)."""
 import zipfile, re, sys, os
 src, dst, pat, word = sys.argv[1], sys.argv[2], re.compile(sys.argv[3]), sys.argv[4]
 TAG = re.compile(r"(<[^>]+>)"); n = 0

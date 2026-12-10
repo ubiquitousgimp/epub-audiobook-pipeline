@@ -1,6 +1,7 @@
 """Insert a zero-width space (U+200B) after the first digit of every 2+ digit number in the visible text of an EPUB.
 Invisible to the reader; for Storyteller's aligner it stops numbers from being spelled out into the same multi-word
-phrases hundreds of times, which otherwise smear its chapter-location votes (number-dense nonfiction never gets found)."""
+phrases hundreds of times, which otherwise smear its chapter-location votes (number-dense nonfiction never gets found).
+Storyteller v2 only: v3's CTC aligner does not need this (docs/STORYTELLER-ALIGNMENT.md)."""
 import zipfile, re, sys, os
 src, dst = sys.argv[1], sys.argv[2]
 TAG = re.compile(r"(<[^>]+>)")

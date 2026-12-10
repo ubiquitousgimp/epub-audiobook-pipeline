@@ -1,5 +1,6 @@
 """Compare a book's EPUB chapters with the captured whisper transcripts: for each chapter, is its START and END anchor
-present in the transcript, and how well does the body match? Usage: tcheck.py <epub> <transcripts dir>"""
+present in the transcript, and how well does the body match? Usage: tcheck.py <epub> <transcripts dir>
+Storyteller v2 only: v3 keeps no transcript. Use v3.py report there."""
 import sys, re, json, glob, zipfile, difflib, html as _html
 def W(t): return re.findall(r"[a-z0-9']+", t.lower().replace("’", "'"))
 z = zipfile.ZipFile(sys.argv[1]); opf = [n for n in z.namelist() if n.endswith(".opf")][0]; o = z.read(opf).decode()

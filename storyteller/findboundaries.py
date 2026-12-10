@@ -1,6 +1,7 @@
 """Re-implement Storyteller's findBoundaries test (libraries/align/src/align/search.ts): slugify both sides (lowercase ASCII
 letters, numbers spelled out), 5-word n-gram index of the transcript, per chapter: fraction of query n-grams present and
-share of start-votes in the best 1000-word bin. Reject if absent > 50% or best bin < 20%."""
+share of start-votes in the best 1000-word bin. Reject if absent > 50% or best bin < 20%.
+Storyteller v2 only (checked against web-v2.14.23): v3 places chapters a different way and keeps no transcript."""
 import sys, re, json, glob, zipfile, html, collections
 from num2words import num2words
 def slug(t):
