@@ -10,7 +10,8 @@ a snapshot.
 
 **Before you upgrade:** the maintainers describe moving a v2 server to v3 as one-way. We tested on a second, separate
 v3 instance with its own data folder, with the library mounted read-only and books added as copies, and left the v2
-server alone. Two of the nine books align worse on v3 or not at all, so we are keeping v2 for now.
+server alone. Two of the thirteen books align worse on v3 or not at all, so we are keeping v2 for now, although v3
+also repaired five books that turned out to be partly unsynced on v2.
 
 ## Setup
 
@@ -46,12 +47,32 @@ are over the spine items that were located; v3 also times some sentences by inte
 | **G. Publisher's EPUB** | 26.5 h | about 10 hours unaligned | 12,351 + 39 / 13,175 | | 90% | 5.6 min |
 | **H. Novel that is mostly one sentence** | 45.6 h | 20,878 / 21,064 (edited EPUB) | **out of memory** | 99.7% | | |
 
-- On the same EPUB, v3 matched or beat v2 on seven of nine books, and was worse on two (G and H).
+- On the same EPUB, v3 matched or beat v2 on seven of these nine books, and was worse on two (G and H).
 - v3 times are for the whole job. For book C: splitting the audio 64 s, the acoustic pass on the Mac 246 s (upload
   included), matching on the NAS 546 s. The Mac got through roughly 100 minutes of audio every 8 to 12 seconds.
 - For comparison, v2's Whisper pass on book A took 28 minutes on the same Mac. We could not separate the bigger books'
   Whisper times from the batches they ran in; at the same rate they would be about 70 and 130 minutes for B and C.
 - Blank v2 cells for audio are runs we recorded only as counts at the time.
+
+### Four more: books that were quietly broken on v2
+
+A re-check of the v2 library against each audiobook's real length (see the note on `audit.py` in the guide) turned up
+books with whole chapters unplaced that nobody had edited, because they had looked fine. The four worst were run on v3
+with the publisher's EPUB, untouched. Book I in the table above was the fifth.
+
+| Book | Audio | v2 sentences, in the chapters it located | v2 audio aligned | v3 sentences | v3 audio placed | v3 time |
+|---|---|---|---|---|---|---|
+| J. History told in short dated entries | 14.2 h | 3,861 / 3,885 in 3 items; 9 of 21 tracks unaligned | 52.2% | 7,469 + 35 / 7,513 in 5 items | 99.9% | 2.8 min |
+| K. TTS audiobook, history | 9.7 h | 2,257 / 3,134; 3 of 21 tracks unaligned | 58.4% | 3,461 + 66 / 3,539 | 99.9% | 2.1 min |
+| L. 19th-century novel in translation | 22.5 h | 13,981 / 15,619; 4 of 43 tracks unaligned | 91.6% | 15,372 + 625 / 16,031 | 99.9% | 5.4 min |
+| M. Novel in long unbroken paragraphs | 10.7 h | 5,372 / 5,711; 3 of 15 tracks unaligned | 91.7% | 5,557 + 147 / 5,715 | 97.2% | 2.2 min |
+
+- v3 placed chapters that v2 never located: two in book J (3,628 sentences, 406 minutes of audio), one in K (405
+  sentences, 74 minutes) and one in L (461 sentences, 33 minutes).
+- Book M's remaining 18 minutes are spread thinly: no track has more than 2 minutes unplaced.
+- We did not find out why v2 lost those chapters. On v3 there was nothing to fix.
+
+Across all thirteen books: eleven as good or better on v3, two worse.
 
 ## Running the acoustic pass on a Mac
 

@@ -79,7 +79,8 @@ Penguin `div.fmtx`). Treat them as worked examples and adapt the selectors to yo
 ## Storyteller v3 beta (the CTC aligner)
 
 This part is provisional. It comes from one day of testing in December 2026: nine of the difficult books above, 22
-runs, on `web-v3.0.0-beta.66`, each book once as its publisher's EPUB and once as the edited EPUB that fixed it on v2.
+runs, on `web-v3.0.0-beta.66`, each book once as its publisher's EPUB and once as the edited EPUB that fixed it on v2,
+plus four books that had chapters missing on v2 and aligned on v3 from the publisher's EPUB with no editing at all.
 The numbers, the setup and the open problems are in [STORYTELLER-V3.md](STORYTELLER-V3.md). v3 is still changing, so
 check anything here against the version you run.
 

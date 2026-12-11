@@ -35,8 +35,8 @@ Where it stands in December 2026:
   voices is rendering at home. See [docs/BREEZE-MAC.md](docs/BREEZE-MAC.md) and [docs/COLAB.md](docs/COLAB.md).
 - **Read-alongs:** about eighty books are aligned in Storyteller, bought audiobooks and home-made ones, and the hard
   cases are what the `storyteller/` scripts came from. The Breeze book aligned as well as its Kokoro build (99.8% of the
-  audio). All of that is on Storyteller v2. Nine of the hardest books were re-run on the v3 beta's new aligner in
-  December 2026: roughly ten times faster, as good or better on seven, worse on one and unable to align one
+  audio). All of that is on Storyteller v2. Thirteen of the hardest books were re-run on the v3 beta's new aligner in
+  December 2026: roughly ten times faster, as good or better on eleven, worse on one and unable to align one
   ([docs/STORYTELLER-V3.md](docs/STORYTELLER-V3.md)).
 - **Not done yet:** a whole-book render through Google's Colab CLI, more than one voice in a Colab job, and any language
   other than English.
