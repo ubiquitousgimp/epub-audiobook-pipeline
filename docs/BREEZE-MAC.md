@@ -79,7 +79,8 @@ Choosing between takes from a folder of files gets confusing past a handful of v
 one go for the voices that matter (the narrator, the main characters) and gives you a single page to listen on.
 
 1. Write `<book-dir>/audition/spec.json` ([examples/audition-spec.json](../examples/audition-spec.json)). Each role
-   gets a sample in your own words, two or three different descriptions, and a passage of the book to be tried on:
+   gets a line on who the voice is speaking for (the character as the book gives them, shown under the role's name on
+   the page), a sample in your own words, two or three different descriptions, and a passage of the book to be tried on:
    narration, or one speaker's quoted lines once the book has been attributed.
 2. Plan, render and build the page:
 

@@ -7,13 +7,14 @@
   casting.py pick   <picks.txt | -> <book-dir> [...]   apply the picks you pasted back from the page
 
 You write <book-dir>/audition/spec.json:
-  {"roles": {"narrator": {"note": "optional line shown on the page",
+  {"roles": {"narrator": {"who": "who this voice is speaking for: the character as the book gives them, without spoilers",
+                          "note": "optional smaller line, e.g. how much of the book the part is",
                           "sample": "about ten seconds of your own words, in the register of the book",
                           "candidates": {"a": "A man in his sixties, dry and unhurried ...", "b": "..."},
                           "passage": {"unit": "ch01", "speaker": "", "skip": 0}}},
    "seeds": [42, 7, 1234]}
 passage.speaker "" = narration; a speaker label = that speaker's quoted lines (needs scripts/<unit>.json). skip = characters
-of that text to pass over first.
+of that text to pass over first. Write "who" for every role: a description of a voice is easy to hear, but the listener needs to know whose it is.
 
 Per candidate and seed, render makes two things:
   audition/breeze/<role>-<cand>-s<seed>.wav/.m4a   the sample spoken from the description (each take is a different voice)
@@ -100,7 +101,7 @@ def render(books, clips_only=False):
 
 CSS = """:root{color-scheme:light dark} body{font:15px/1.45 -apple-system,system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px}
 h1{font-size:22px} h2{font-size:19px;margin-top:38px;border-bottom:1px solid #8886;padding-bottom:4px} h3{font-size:16px;margin:22px 0 2px}
-.note{opacity:.75;margin:0 0 8px} .cand{margin:12px 0 4px;font-size:14px} .cand b{font-size:15px}
+.who{margin:2px 0 6px;max-width:800px} .note{opacity:.75;margin:0 0 8px} .cand{margin:12px 0 4px;font-size:14px} .cand b{font-size:15px}
 .takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
 .take{border:1px solid #8885;border-radius:8px;padding:8px 10px} .take label{font-weight:600;display:block;margin-bottom:4px}
 .take small{display:block;opacity:.7;margin-top:4px} audio{width:100%;height:32px} .missing{opacity:.5;font-size:13px}
@@ -136,7 +137,8 @@ def page(out, books, embed="", title="Voice casting"):
         for role, cands in seen.items():
             key = f"{b.name}:{role}"; roles.append(key)
             h.append(f'<h3 id="{key}">{html.escape(role.capitalize())}</h3>')
-            if spec.get(role, {}).get("note"): h.append(f'<p class="note">{html.escape(spec[role]["note"])}</p>')
+            for k in ("who", "note"):                                # who the voice speaks for, then anything else worth knowing
+                if spec.get(role, {}).get(k): h.append(f'<p class="{k}">{html.escape(spec[role][k])}</p>')
             for cand, takes in cands.items():
                 h.append(f'<div class="cand"><b>{cand.upper()}</b> &nbsp;{html.escape(takes[0]["design"])}</div><div class="takes">')
                 for m in takes:
