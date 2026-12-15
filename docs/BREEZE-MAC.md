@@ -106,6 +106,10 @@ one go for the voices that matter (the narrator, the main characters) and gives 
    That copies each chosen clip to `<book-dir>/voices/` and writes the voice to `breeze_voices.json` under the role's
    name with `ref_audio` and `ref_text` set, as in step 3 above. Point `cast.json` at those names.
 
+A role can also borrow a take that already exists, such as another book's narrator by the same author: add a
+`"borrow"` entry to the role (the header of `casting.py` shows the form) and copy the clip in, and it joins the page
+with its own passage. Designing it again from the same description would give a different voice.
+
 Several books can share one page: name all their folders in each command. The page links audio by relative path, so
 write it into the folder that holds the book folders. It holds no book text, but the embedded version holds audio of
 the book, so treat it like the book.

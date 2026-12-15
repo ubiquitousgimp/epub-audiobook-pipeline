@@ -13,6 +13,9 @@ You write <book-dir>/audition/spec.json:
                           "candidates": {"a": "A man in his sixties, dry and unhurried ...", "b": "..."},
                           "passage": {"unit": "ch01", "speaker": "", "skip": 0}}},
    "seeds": [42, 7, 1234]}
+A role can also "borrow" a take that already exists, such as another book's narrator: add
+  "borrow": [{"cand": "d", "seed": 7, "design": "its description", "sample": "the exact words spoken in its clip"}]
+and copy the clip to audition/breeze/<role>-d-s7.wav and .m4a. (Designing it again here would give a different voice.)
 passage.speaker "" = narration; a speaker label = that speaker's quoted lines (needs scripts/<unit>.json). skip = characters
 of that text to pass over first. Write "who" for every role: a description of a voice is easy to hear, but the listener needs to know whose it is.
 
@@ -64,6 +67,8 @@ def plan(books):
             for cand, desc in r["candidates"].items():
                 for s in spec.get("seeds", SEEDS):
                     man.append({"role": role, "cand": cand, "seed": s, "id": f"{role}-{cand}-s{s}", "design": desc, "sample": r["sample"], "chunks": n})
+            for x in r.get("borrow", []):                              # a take made elsewhere (another book's audition): its clip is copied in by hand
+                man.append({"role": role, "cand": x["cand"], "seed": x["seed"], "id": f"{role}-{x['cand']}-s{x['seed']}", "design": x["design"], "sample": x["sample"], "chunks": n})
         (bdir / "audition" / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1))
         print(f"{bdir.name}: {len(man)} candidate voices in {len(spec['roles'])} roles")
 
