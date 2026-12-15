@@ -232,7 +232,9 @@ It has no fixed list of voices. You write a description of each one, and the mod
 
 1. **Describe** each voice in `<book-dir>/breeze_voices.json`: a sentence or two on age, origin and manner, plus about
    ten seconds of your own words for it to speak.
-2. **Design** a few takes of each with `breeze_design.py` and listen. Each seed gives a different voice.
+2. **Design** a few takes of each with `breeze_design.py` and listen. Each seed gives a different voice. For the
+   narrator and the main characters, `casting.py` goes further: several descriptions per role, a passage of the book
+   read in every take, and one page to listen and pick on ([BREEZE-MAC.md](BREEZE-MAC.md#a-casting-page-several-candidates-per-role)).
 3. **Keep one clip per voice** and point the entry at it. From then on every line is cloned from that clip. This
    matters: a description alone gives a slightly different voice on every line.
 4. **Clone a short stretch** from the narrator's clip and listen across the joins before committing to it.
@@ -350,7 +352,7 @@ also labels every `.m4b` as protected, so to play one in QuickTime, rename a cop
 - Judging the `coverage.py` and `extract.py` output.
 - Speaker attribution and the tag pass. The repo ships the prompts, not a program that calls a model.
 - Choosing voices and writing pronunciations.
-- Auditions for paid backends. `audition.py` covers Kokoro only. `breeze_design.py` makes the takes for Breeze, but
+- Auditions for paid backends. `audition.py` covers Kokoro only. `breeze_design.py` and `casting.py` make the takes for Breeze, but
   writing the descriptions and choosing between takes is yours.
 - Listening. The checks narrow a book down to a handful of passages worth hearing; they do not replace hearing them.
 - Anything book-specific in `storyteller/` and `pipeline/augment/`: those scripts are worked examples for particular
@@ -363,7 +365,8 @@ also labels every `.m4b` as protected, so to play one in QuickTime, rename a cop
 3. Run `extract.py` and `coverage.py`, and resolve every mid-chapter gap before going on.
 4. For dialogue, run one sub-agent per chapter with the filled-in `attrib_prompt.md`. Never have a model output book text.
 5. Check label collisions and spelling across chapters, then run `build.py cast`.
-6. Stop and let the person choose the narrator and main voices from `audition.py` output. Do not choose for them.
+6. Stop and let the person choose the narrator and main voices from `audition.py` output, or for Breeze from a
+   `casting.py` page. Do not choose for them.
 7. Before any paid render: run `preflight` and `plan`, tell the person the cost, and wait for a yes.
 8. Before any slow or metered render (Breeze on a Mac, a rented GPU): send short samples and wait for the person to
    choose a voice. Do not render a chapter to audition a voice. Say what the run will cost in hours or compute units.

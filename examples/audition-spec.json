@@ -1,0 +1,24 @@
+{
+ "roles": {
+  "narrator": {
+   "note": "Reads nearly the whole book, so this is the pick that matters most.",
+   "sample": "About ten seconds of plain prose, written by you, in the register of the book. Two or three sentences is enough.",
+   "candidates": {
+    "a": "A man in his sixties with a dry, even voice. Unhurried literary narration, slightly weary, never theatrical.",
+    "b": "A man in his forties with a clear, warm voice. Measured audiobook narration with a little forward energy.",
+    "c": "A woman in her fifties with a low, calm voice. Precise, intimate narration at a steady pace."
+   },
+   "passage": {"unit": "ch01", "speaker": "", "skip": 0}
+  },
+  "doctor": {
+   "note": "The largest speaking part. Auditioned on the character's own quoted lines.",
+   "sample": "A few sentences the character might say, in your own words, long enough to last about ten seconds.",
+   "candidates": {
+    "a": "An old man with a rough, tired voice who talks quickly and interrupts himself.",
+    "b": "An old man with a soft, precise voice, formal and a little cold."
+   },
+   "passage": {"unit": "ch03", "speaker": "Doctor", "skip": 0}
+  }
+ },
+ "seeds": [42, 7, 1234]
+}

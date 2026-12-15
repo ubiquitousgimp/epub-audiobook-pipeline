@@ -56,7 +56,8 @@ nearly all of them false alarms.
   invented. `build.py cast` assigns voices by gender, and you hand-pick the main characters. `audition.py` renders one line in
   every candidate Kokoro voice so you can choose by ear (run `export_script.py` first: `audition.py` reads the master script it writes).
   With Breeze TTS 2 there is no list to choose from: you describe each voice in a sentence or two, `breeze_design.py`
-  makes a few takes, and every line is then cloned from the take you keep.
+  makes a few takes, and every line is then cloned from the take you keep. For the main voices, `casting.py` tries
+  several descriptions per role, reads a passage of the book in each take, and builds one page to listen and pick on.
 - **Pronunciation.** Per-book `lexicon.json`: word → IPA, passed inline to Kokoro's phonemizer (misaki) as `[Word](/ipa/)`.
   Changing an entry re-renders only the chunks that contain that word.
 - **Text cleanup for speech.** Dates, spaced ellipses, `&`, epigraph dashes and Spanish honorifics (misaki reads "Sr" as

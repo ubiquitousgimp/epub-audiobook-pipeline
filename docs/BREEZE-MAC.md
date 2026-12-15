@@ -73,6 +73,42 @@ every chunk from it.
 4. Clone a few consecutive chunks from it before trusting it with a book (`AUDIOBOOK_MAX_CHUNKS=20 build.py <book-dir>
    synth <unit>`, then `assemble`). Some takes sound right for ten seconds and fall apart when cloned.
 
+### A casting page: several candidates per role
+
+Choosing between takes from a folder of files gets confusing past a handful of voices. `casting.py` does steps 1 to 4 in
+one go for the voices that matter (the narrator, the main characters) and gives you a single page to listen on.
+
+1. Write `<book-dir>/audition/spec.json` ([examples/audition-spec.json](../examples/audition-spec.json)). Each role
+   gets a sample in your own words, two or three different descriptions, and a passage of the book to be tried on:
+   narration, or one speaker's quoted lines once the book has been attributed.
+2. Plan, render and build the page:
+
+   ```bash
+   python pipeline/casting.py plan   books/my-book            # counts the candidates; free
+   python pipeline/casting.py render books/my-book            # on the Mac; can be stopped and started
+   python pipeline/casting.py page   books/casting.html books/my-book
+   ```
+
+   For every description and seed, `render` makes the ten-second clip and then reads three consecutive chunks of the
+   book cloned from it. The clip tells you whether you like the voice. The passage tells you whether it survives
+   cloning, which is what the book will be made of. Budget about two minutes per candidate: 78 candidates
+   across three books took about two and a half hours.
+3. Open the page in a browser. Each role lists its descriptions, each with its takes, and each take has a Clip and a
+   Passage player. Tick one take per role; the picks collect as text at the bottom (and are remembered if you close the
+   page). `--embed all` writes the audio into the HTML so the one file can be sent to a phone.
+4. Save the picks box to a file and apply it:
+
+   ```bash
+   python pipeline/casting.py pick picks.txt books/my-book
+   ```
+
+   That copies each chosen clip to `<book-dir>/voices/` and writes the voice to `breeze_voices.json` under the role's
+   name with `ref_audio` and `ref_text` set, as in step 3 above. Point `cast.json` at those names.
+
+Several books can share one page: name all their folders in each command. The page links audio by relative path, so
+write it into the folder that holds the book folders. It holds no book text, but the embedded version holds audio of
+the book, so treat it like the book.
+
 Things that helped when casting a large book:
 
 - **Describe what the book describes.** Age, where the character is from, how they talk. A description taken from the
