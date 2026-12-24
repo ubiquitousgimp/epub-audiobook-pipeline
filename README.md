@@ -215,6 +215,16 @@ so expect to adjust its patterns).
 The *why* behind each one is in [docs/STORYTELLER-ALIGNMENT.md](docs/STORYTELLER-ALIGNMENT.md), and the v3 test and setup
 are in [docs/STORYTELLER-V3.md](docs/STORYTELLER-V3.md).
 
+## Also: articles as a private podcast
+
+We use three of the backends above (Kokoro, Breeze and ElevenLabs) in a separate, private project that turns articles into
+podcast episodes. It watches RSS feeds and accepts links by hand, cleans up each article, and has a Mac turn it into audio.
+A small home server then publishes it to a private podcast feed that a normal podcast app can play.
+
+That code isn't published, because it's built around one household's setup. If you'd like to build something similar,
+[open an issue](https://github.com/ubiquitousgimp/epub-audiobook-pipeline/issues/new) and ask. We're happy to explain how
+the pieces fit together. As with the audiobooks, it's for private listening: please don't republish other people's articles.
+
 ## Feedback
 
 Found a bug, or want something added? [Open an issue](https://github.com/ubiquitousgimp/epub-audiobook-pipeline/issues/new/choose).
