@@ -164,6 +164,9 @@ overwrite another build of the same book.
   several times a day, and it has not lost a passage yet.
 - **Progress:** `<book-dir>/build-breeze.log`, and `breeze-run.json` with minutes and flagged chunks per unit.
 - **Order:** `--first ch08` renders that unit first, so there is a chapter to listen to early.
+- **Quiet days:** `--checks-window 23-7` renders every unit first and holds the Whisper checks, re-renders and the book
+  build for those hours, because the checks run the fans hard. `touch <book-dir>/breeze-run.checknow` starts them at once.
+  The total work is the same.
 - **Notifications:** with `NTFY_URL` or the Home Assistant variables set (see the README), it sends one when the first
   unit is ready and one at the end.
 - After a restart of the Mac, start it again. It skips what is done.

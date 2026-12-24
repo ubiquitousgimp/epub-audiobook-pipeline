@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent)); import build, backends
 ap = argparse.ArgumentParser(); ap.add_argument("book"); ap.add_argument("--top", type=int, default=8); ap.add_argument("--speakers"); ap.add_argument("--voices")
 a = ap.parse_args(); book = build.Book(a.book)
 master = json.load(open(next((book.dir / "master").glob("*.script.json"))))
-MALE = "am_adam am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa bm_daniel bm_fable bm_george bm_lewis".split()
+MALE = "am_echo am_eric am_fenrir am_liam am_michael am_onyx am_puck am_santa bm_daniel bm_fable bm_george bm_lewis".split()
 FEMALE = "af_alloy af_aoede af_bella af_heart af_jessica af_kore af_nova af_river af_sarah af_sky bf_alice bf_emma bf_isabella bf_lily".split()
 speakers = a.speakers.split(",") if a.speakers else [s for s in master["cast"] if s != "narrator"][:a.top]
 be = backends.load("kokoro"); label_voice = master.get("narrator_kokoro_voice", "am_michael"); sr = be.sr

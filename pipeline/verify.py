@@ -20,12 +20,12 @@ def n2w(n):
     if 1900 <= n <= 2099 and n % 100: return n2w(n // 100) + " " + (("oh " + ONES[n % 100]) if n % 100 < 10 else n2w(n % 100))   # years as spoken
     if n < 1000000: return n2w(n // 1000) + " thousand" + ("" if n % 1000 == 0 else " " + n2w(n % 1000))
     return str(n)
-def words(t):
+def words(t, fillers=False):
     t = t.lower().replace("’", "'").replace("-", " ")
     t = re.sub(r"\b(\d+)(st|nd|rd|th)\b", lambda m: m.group(1), t)                       # 22nd -> 22 (both sides)
     t = re.sub(r"\b\d{1,3}(,\d{3})+\b", lambda m: m.group(0).replace(",", ""), t)        # 4,467 -> 4467
     t = re.sub(r"\b\d+\b", lambda m: n2w(int(m.group(0))) if int(m.group(0)) < 1000000 else m.group(0), t)   # digits -> words (whisper writes digits, our text may spell them)
-    return [w for w in re.findall(r"[a-z']+", t) if w not in ("and", "oh")]
+    return [w for w in re.findall(r"[a-z']+", t) if fillers or w not in ("and", "oh")]
 def heard(wav):
     r = subprocess.run(["curl", "-s", "-m", "120", "-F", f"file=@{wav}", "-F", "response_format=json", "-F", "language=en", "-F", "temperature=0", WHISPER], capture_output=True, text=True)
     try: return json.loads(r.stdout)["text"]
@@ -43,7 +43,9 @@ def main():
                 errors += 1
                 if errors >= 5 and not rows: raise SystemExit(f"no answer from {WHISPER}: nothing was checked and nothing was deleted (set WHISPER_URL)")
                 continue
-            a, b = words(want), words(got); sim = difflib.SequenceMatcher(None, a, b).ratio() if a else 1.0
+            a, b = words(want), words(got)
+            if not a: a, b = words(want, True), words(got, True)      # a chunk that is only "and" / "Oh," used to be flagged every time (nothing left to compare)
+            sim = difflib.SequenceMatcher(None, a, b).ratio() if a else 1.0
             ln = len(b) / max(1, len(a)); bad = sim < 0.75 or ln < 0.6 or ln > 1.5
             rows.append({"unit": u, "i": c["i"], "id": c["id"], "backend": c.get("backend", book.backend_name), "sim": round(sim, 3), "len_ratio": round(ln, 2), "bad": bad, "want": want, "heard": got.strip()})
             if bad: flagged.append(rows[-1]); print(f"FLAG {u} #{c['i']} sim={sim:.2f} len={ln:.2f}\n   want: {want[:110]}\n   heard: {got.strip()[:110]}", flush=True)

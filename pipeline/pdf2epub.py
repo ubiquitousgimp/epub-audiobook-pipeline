@@ -53,13 +53,30 @@ def parse_toc(pages, first, last):
             if m: entries.append(["index", "", "Index", "", int(m.group(1))])
     return entries
 
+HYPHEN_PREFIXES = {"self", "quasi", "pseudo", "ex", "non", "anti", "post", "pre", "neo", "semi", "multi"}
+
+def known(w):
+    """w, or w without a common ending, is in the dictionary (the system word list has few plurals or verb forms)."""
+    if w in WORDS: return True
+    for suf, rep in (("ies", "y"), ("ied", "y"), ("ily", "y"), ("ally", ""), ("ly", ""), ("es", ""), ("s", ""), ("ed", ""), ("ed", "e"),
+                     ("ing", ""), ("ing", "e"), ("ings", ""), ("ings", "e"), ("er", ""), ("ers", ""), ("ness", ""), ("ment", ""), ("ments", ""), ("al", "")):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            s = w[:-len(suf)] + rep
+            if s in WORDS: return True
+            if suf in ("ed", "ing", "ings", "er", "ers") and not rep and len(s) > 3 and s[-1] == s[-2] and s[:-1] in WORDS: return True   # commit-ted
+            if suf in ("s", "es", "ly") and s.endswith(("ing", "ed")) and known(s): return True                                      # feel-ings
+    return False
+
 def dehyphen(a, b):
-    """'rebel-' + 'lion' -> 'rebellion' if the dictionary knows it, else keep the hyphen."""
-    w1 = re.findall(r"[A-Za-z]+$", a); w2 = re.findall(r"^[A-Za-z]+", b)
+    """Join a line ending in '-' to the next line. The PDF uses the same plain hyphen for a word broken by the line wrap
+    ('rebel-' + 'lion') and for a real compound ('post-' + 'apocalyptic'), so: join when the joined word is a known word,
+    keep the hyphen when the left part is a hyphen-taking prefix or both halves are words of their own, else join."""
+    w1 = re.findall(r"([A-Za-z]+)-$", a); w2 = re.findall(r"^[A-Za-z]+", b)
     if not w1 or not w2: return a[:-1] + b
-    joined = (w1[0] + w2[0]).lower()
-    if joined in WORDS or (w1[0].lower() + w2[0].lower()) in WORDS: return a[:-1] + b
-    return a + b
+    l, r = w1[0].lower(), w2[0].lower()
+    if known(l + r): return a[:-1] + b
+    if l in HYPHEN_PREFIXES or (known(l) and known(r)): return a + b
+    return a[:-1] + b
 
 def flow(lines, title_words, author):
     """Layout-text lines of one chapter -> list of ("h2"|"p"|"epigraph", text). Expects the opening page's
